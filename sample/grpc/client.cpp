@@ -323,7 +323,9 @@ namespace {
 
                         if (!element) {
                             if (!co_await writer.writeDone())
-                                fmt::print(stderr, "Write done failed\n");
+                                throw co_await asyncio::error::StacktraceError<std::runtime_error>::make(
+                                    "Write done failed"
+                                );
 
                             if (const auto &error = element.error(); error != asyncio::ReceiveError::Disconnected)
                                 throw co_await asyncio::error::StacktraceError<std::system_error>::make(error);
@@ -331,7 +333,8 @@ namespace {
                             break;
                         }
 
-                        co_await writer.write(*std::move(element));
+                        if (!co_await writer.write(*std::move(element)))
+                            throw co_await asyncio::error::StacktraceError<std::runtime_error>::make("Write failed");
                     }
                 })
             );
@@ -381,7 +384,9 @@ namespace {
 
                             if (!element) {
                                 if (!co_await stream.writeDone())
-                                    fmt::print(stderr, "Write done failed\n");
+                                    throw co_await asyncio::error::StacktraceError<std::runtime_error>::make(
+                                        "Write done failed"
+                                    );
 
                                 if (const auto &error = element.error(); error != asyncio::ReceiveError::Disconnected)
                                     throw co_await asyncio::error::StacktraceError<std::system_error>::make(error);
@@ -389,7 +394,10 @@ namespace {
                                 break;
                             }
 
-                            co_await stream.write(*std::move(element));
+                            if (!co_await stream.write(*std::move(element)))
+                                throw co_await asyncio::error::StacktraceError<std::runtime_error>::make(
+                                    "Write failed"
+                                );
                         }
                     })
                 )

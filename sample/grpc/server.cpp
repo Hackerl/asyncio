@@ -83,8 +83,9 @@ namespace {
                     return {};
                 }
             })
-                throw co_await asyncio::error::StacktraceError<
-                    std::system_error>::make(asyncio::task::Error::Cancelled);
+                throw co_await asyncio::error::StacktraceError<std::system_error>::make(
+                    asyncio::task::Error::Cancelled
+                );
         }
 
     private:
@@ -136,8 +137,9 @@ namespace {
                     return {};
                 }
             })
-                throw co_await asyncio::error::StacktraceError<
-                    std::system_error>::make(asyncio::task::Error::Cancelled);
+                throw co_await asyncio::error::StacktraceError<std::system_error>::make(
+                    asyncio::task::Error::Cancelled
+                );
         }
 
     private:
