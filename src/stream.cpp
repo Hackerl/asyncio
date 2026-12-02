@@ -300,8 +300,8 @@ std::expected<std::size_t, std::error_code> asyncio::Stream::tryWrite(const std:
 asyncio::Listener::Listener(std::unique_ptr<Core> core) : mCore{std::move(core)} {
 }
 
-asyncio::Listener asyncio::Listener::make(uv::Handle<uv_stream_t> stream) {
-    zero::error::guard(uv::expected([&] {
+std::expected<asyncio::Listener, std::error_code> asyncio::Listener::make(uv::Handle<uv_stream_t> stream) {
+    Z_EXPECT(uv::expected([&] {
         return uv_listen(
             stream.raw(),
             256,

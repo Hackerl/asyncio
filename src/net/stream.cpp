@@ -279,7 +279,10 @@ asyncio::net::TCPListener::listen(const SocketAddress &address) {
         return uv_tcp_bind(reinterpret_cast<uv_tcp_t *>(handle.raw()), address.first.get(), 0);
     }));
 
-    return TCPListener{Listener::make(std::move(handle))};
+    auto listener = Listener::make(std::move(handle));
+    Z_EXPECT(listener);
+
+    return TCPListener{*std::move(listener)};
 }
 
 std::expected<asyncio::net::TCPListener, std::error_code>
@@ -498,7 +501,10 @@ asyncio::net::NamedPipeListener::listen(const std::string &name) {
         );
     }));
 
-    return NamedPipeListener{PipeListener{Listener::make(std::move(handle))}};
+    auto listener = Listener::make(std::move(handle));
+    Z_EXPECT(listener);
+
+    return NamedPipeListener{PipeListener{*std::move(listener)}};
 }
 
 asyncio::FileDescriptor asyncio::net::NamedPipeListener::fd() const {
@@ -740,7 +746,10 @@ std::expected<asyncio::net::UnixListener, std::error_code> asyncio::net::UnixLis
         );
     }));
 
-    return UnixListener{PipeListener{Listener::make(std::move(handle))}};
+    auto listener = Listener::make(std::move(handle));
+    Z_EXPECT(listener);
+
+    return UnixListener{PipeListener{*std::move(listener)}};
 }
 
 std::expected<asyncio::net::UnixListener, std::error_code>
