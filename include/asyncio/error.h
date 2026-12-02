@@ -14,6 +14,9 @@ namespace asyncio::error {
               mMessage{fmt::format("{} {}", T::what(), to_string(fmt::join(stacktrace | std::views::drop(1), "\n")))} {
         }
 
+        // Although this is a coroutine, the arguments are taken by reference. This is safe because
+        // nearly every call is `throw co_await StacktraceError::make(...)`, so the arguments live
+        // until the end of the full expression, which outlasts the coroutine. No dangling reference.
         template<typename... Args>
         static task::Task<StacktraceError> make(Args &&... args) {
             co_return StacktraceError{co_await task::backtrace, std::forward<Args>(args)...};
@@ -27,6 +30,10 @@ namespace asyncio::error {
         std::string mMessage;
     };
 
+    // Although this is a coroutine, the context arguments are taken by reference. The values are only
+    // formatted on the error path, so copying them on every call would be wasted work. The caller must
+    // keep them alive until the guard task completes. Temporaries are safe in `co_await guard(...)`,
+    // but not when the task is stored first, as in `auto t = guard(op(), "k", f());`.
     template<typename T, std::convertible_to<std::error_code> E, typename... Args>
     task::Task<T> guard(std::expected<T, E> expected, Args &&... args) {
         if (!expected) {
@@ -44,6 +51,7 @@ namespace asyncio::error {
             co_return *std::move(expected);
     }
 
+    // Context arguments are taken by reference for the same reason as the overload above.
     template<typename T, std::convertible_to<std::error_code> E, typename... Args>
     task::Task<T> guard(task::Task<T, E> task, Args &&... args) {
         auto result = co_await task;
