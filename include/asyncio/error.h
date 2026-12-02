@@ -27,10 +27,16 @@ namespace asyncio::error {
         std::string mMessage;
     };
 
-    template<typename T, std::convertible_to<std::error_code> E>
-    task::Task<T> guard(std::expected<T, E> expected) {
-        if (!expected)
-            throw co_await StacktraceError<std::system_error>::make(expected.error());
+    template<typename T, std::convertible_to<std::error_code> E, typename... Args>
+    task::Task<T> guard(std::expected<T, E> expected, Args &&... args) {
+        if (!expected) {
+            if constexpr (sizeof...(args) > 0)
+                throw co_await StacktraceError<zero::error::ErrorWithContext<std::system_error>>::make(
+                    zero::error::ErrorWithContext<std::system_error>{expected.error()}.with(std::forward<Args>(args)...)
+                );
+            else
+                throw co_await StacktraceError<std::system_error>::make(expected.error());
+        }
 
         if constexpr (std::is_void_v<T>)
             co_return;
@@ -38,12 +44,18 @@ namespace asyncio::error {
             co_return *std::move(expected);
     }
 
-    template<typename T, std::convertible_to<std::error_code> E>
-    task::Task<T> guard(task::Task<T, E> task) {
+    template<typename T, std::convertible_to<std::error_code> E, typename... Args>
+    task::Task<T> guard(task::Task<T, E> task, Args &&... args) {
         auto result = co_await task;
 
-        if (!result)
-            throw co_await StacktraceError<std::system_error>::make(result.error());
+        if (!result) {
+            if constexpr (sizeof...(args) > 0)
+                throw co_await StacktraceError<zero::error::ErrorWithContext<std::system_error>>::make(
+                    zero::error::ErrorWithContext<std::system_error>{result.error()}.with(std::forward<Args>(args)...)
+                );
+            else
+                throw co_await StacktraceError<std::system_error>::make(result.error());
+        }
 
         if constexpr (std::is_void_v<T>)
             co_return;
