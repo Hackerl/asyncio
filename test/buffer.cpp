@@ -131,14 +131,14 @@ ASYNC_TEST_CASE("buffer writer", "[buffer]") {
         }
 
         SECTION("not empty") {
-            co_await asyncio::error::guard(writer.writeAll(input));
+            const auto data = std::span{input}.first(std::min(input.size(), capacity));
+            co_await asyncio::error::guard(writer.writeAll(data));
             REQUIRE(writer.pending() > 0);
         }
     }
 
     SECTION("write") {
         REQUIRE(co_await writer.write(input) == input.size());
-        REQUIRE(writer.pending() > 0);
     }
 
     SECTION("flush") {

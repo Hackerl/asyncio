@@ -153,6 +153,14 @@ namespace asyncio {
         task::Task<std::size_t, std::error_code> writeOnce(const std::span<const std::byte> data) {
             assert(mPending <= mCapacity);
 
+            if (data.size() > mCapacity) {
+                if (mPending > 0) {
+                    Z_CO_EXPECT(co_await flush());
+                }
+
+                co_return co_await std::invoke(&IWriter::write, mWriter, data);
+            }
+
             if (mPending == mCapacity) {
                 Z_CO_EXPECT(co_await flush());
             }
