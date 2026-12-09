@@ -154,13 +154,23 @@ namespace asyncio::http::ws {
         explicit Decompressor(std::unique_ptr<Core> core);
 
     public:
+        Z_DEFINE_ERROR_CODE_INNER(
+            Error,
+            "asyncio::http::ws::Decompressor",
+            OutputTooLarge, "Decompressed output too large"
+        )
+
         Decompressor(Decompressor &&) noexcept;
         Decompressor &operator=(Decompressor &&) noexcept;
         ~Decompressor();
 
         static std::expected<Decompressor, std::error_code> make(int windowBits);
 
-        task::Task<std::vector<std::byte>, std::error_code> decompress(std::span<const std::byte> data);
+        // Fails with `Error::OutputTooLarge` if the decompressed output exceeds `maxSize`.
+        // The stream state is undefined after that error, so the connection must be closed.
+        task::Task<std::vector<std::byte>, std::error_code>
+        decompress(std::span<const std::byte> data, std::size_t maxSize);
+
         void reset();
 
     private:
@@ -181,6 +191,8 @@ namespace asyncio::http::ws {
     };
 
     class WebSocket {
+        static constexpr auto DefaultMaxMessageSize = 16 * 1024 * 1024;
+
         enum class State {
             Connected,
             Closing,
@@ -204,21 +216,30 @@ namespace asyncio::http::ws {
             UnsupportedMaskedFrame, "Unsupported masked frame",
             UnsupportedOpcode, "Unsupported opcode",
             ConnectionClosed, "Connection closed",
-            UnexpectedCompressedMessage, "Unexpected compressed message"
+            UnexpectedCompressedMessage, "Unexpected compressed message",
+            MessageTooBig, "Message too big"
         )
 
+        // `maxMessageSize` limits the size of a received message, counted after reassembly of fragments and
+        // after decompression. Reading fails with `Error::MessageTooBig` beyond it, and the connection
+        // must not be used for reading again.
         WebSocket(
             std::shared_ptr<IReader> reader,
             std::shared_ptr<IWriter> writer,
             std::shared_ptr<ICloseable> closeable,
-            std::optional<DeflateExtension> deflateExtension
+            std::optional<DeflateExtension> deflateExtension,
+            std::size_t maxMessageSize = DefaultMaxMessageSize
         );
 
         static task::Task<WebSocket, std::error_code>
-        connect(URL url, std::optional<net::tls::Context> context = std::nullopt);
+        connect(
+            URL url,
+            std::optional<net::tls::Context> context = std::nullopt,
+            std::size_t maxMessageSize = DefaultMaxMessageSize
+        );
 
     private:
-        [[nodiscard]] task::Task<Frame, std::error_code> readFrame();
+        [[nodiscard]] task::Task<Frame, std::error_code> readFrame(std::size_t limit);
         [[nodiscard]] task::Task<InternalMessage, std::error_code> readInternalMessage();
         [[nodiscard]] task::Task<void, std::error_code> writeInternalMessage(InternalMessage message);
 
@@ -240,6 +261,7 @@ namespace asyncio::http::ws {
         std::shared_ptr<IWriter> mWriter;
         std::shared_ptr<ICloseable> mCloseable;
         std::optional<DeflateExtension> mDeflateExtension;
+        std::size_t mMaxMessageSize;
     };
 
     class WebSocket::StreamAdapter : public IReader, public IWriter, public ICloseable, public IHalfCloseable {
@@ -271,6 +293,7 @@ namespace asyncio::http::ws {
 
 Z_DECLARE_ERROR_CODES(
     asyncio::http::ws::CloseCode,
+    asyncio::http::ws::Decompressor::Error,
     asyncio::http::ws::WebSocket::Error,
     asyncio::http::ws::WebSocket::StreamAdapter::Error
 );

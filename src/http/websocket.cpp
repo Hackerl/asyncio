@@ -273,11 +273,11 @@ asyncio::http::ws::Decompressor::make(const int windowBits) {
 
 // ReSharper disable once CppMemberFunctionMayBeConst
 asyncio::task::Task<std::vector<std::byte>, std::error_code>
-asyncio::http::ws::Decompressor::decompress(const std::span<const std::byte> data) {
+asyncio::http::ws::Decompressor::decompress(const std::span<const std::byte> data, const std::size_t maxSize) {
     co_return zero::flattenWith<std::error_code>(
         co_await toThreadPool([&]() -> std::expected<std::vector<std::byte>, std::error_code> {
             std::vector<std::byte> output;
-            output.reserve(data.size() * 2);
+            output.reserve(std::min(data.size() * 2, maxSize));
 
             mCore->stream->avail_in = data.size();
             mCore->stream->next_in = reinterpret_cast<Bytef *>(const_cast<std::byte *>(data.data()));
@@ -292,7 +292,12 @@ asyncio::http::ws::Decompressor::decompress(const std::span<const std::byte> dat
                     result != Z_OK && result != Z_STREAM_END && result != Z_BUF_ERROR)
                     return std::unexpected{static_cast<ZLIBError>(result)};
 
-                output.append_range(std::span{buffer.data(), buffer.size() - mCore->stream->avail_out});
+                const auto produced = buffer.size() - mCore->stream->avail_out;
+
+                if (produced > maxSize - output.size())
+                    return std::unexpected{Error::OutputTooLarge};
+
+                output.append_range(std::span{buffer.data(), produced});
             }
             while (mCore->stream->avail_out == 0);
 
@@ -311,13 +316,18 @@ asyncio::http::ws::WebSocket::WebSocket(
     std::shared_ptr<IReader> reader,
     std::shared_ptr<IWriter> writer,
     std::shared_ptr<ICloseable> closeable,
-    std::optional<DeflateExtension> deflateExtension
+    std::optional<DeflateExtension> deflateExtension,
+    const std::size_t maxMessageSize
 ) : mState{State::Connected}, mReader{std::move(reader)}, mWriter{std::move(writer)}, mCloseable{std::move(closeable)},
-    mDeflateExtension{std::move(deflateExtension)} {
+    mDeflateExtension{std::move(deflateExtension)}, mMaxMessageSize{maxMessageSize} {
 }
 
 asyncio::task::Task<asyncio::http::ws::WebSocket, std::error_code>
-asyncio::http::ws::WebSocket::connect(const URL url, std::optional<net::tls::Context> context) {
+asyncio::http::ws::WebSocket::connect(
+    const URL url,
+    std::optional<net::tls::Context> context,
+    const std::size_t maxMessageSize
+) {
     const auto scheme = url.scheme();
     const auto host = url.host();
     const auto port = url.port();
@@ -448,12 +458,13 @@ asyncio::http::ws::WebSocket::connect(const URL url, std::optional<net::tls::Con
         std::make_shared<BufReader<std::shared_ptr<IReader>>>(std::move(bufReader)),
         std::move(writer),
         std::move(closeable),
-        std::move(deflateExtension)
+        std::move(deflateExtension),
+        maxMessageSize
     };
 }
 
 asyncio::task::Task<asyncio::http::ws::Frame, std::error_code>
-asyncio::http::ws::WebSocket::readFrame() {
+asyncio::http::ws::WebSocket::readFrame(const std::size_t limit) {
     Header header;
 
     Z_CO_EXPECT(co_await mReader->readExactly({reinterpret_cast<std::byte *>(&header), sizeof(Header)}));
@@ -461,21 +472,26 @@ asyncio::http::ws::WebSocket::readFrame() {
     if (header.mask())
         co_return std::unexpected{Error::UnsupportedMaskedFrame};
 
-    std::vector<std::byte> data;
+    std::uint64_t size{};
 
     if (const auto length = header.length(); length == EightBytePayloadLength) {
         const auto n = co_await binary::readBE<std::uint64_t>(mReader);
         Z_CO_EXPECT(n);
-        data.resize(*n);
+        size = *n;
     }
     else if (length == TwoBytePayloadLength) {
         const auto n = co_await binary::readBE<std::uint16_t>(mReader);
         Z_CO_EXPECT(n);
-        data.resize(*n);
+        size = *n;
     }
     else {
-        data.resize(length);
+        size = length;
     }
+
+    if (size > limit)
+        co_return std::unexpected{Error::MessageTooBig};
+
+    std::vector<std::byte> data(size);
 
     Z_CO_EXPECT(co_await mReader->readExactly(data));
     co_return Frame{.header = header, .data = std::move(data)};
@@ -485,13 +501,13 @@ asyncio::task::Task<asyncio::http::ws::InternalMessage, std::error_code>
 asyncio::http::ws::WebSocket::readInternalMessage() {
     assert(mState != State::Closed);
 
-    auto frame = co_await readFrame();
+    auto frame = co_await readFrame(mMaxMessageSize);
     Z_CO_EXPECT(frame);
 
     auto final = frame->header.final();
 
     while (!final) {
-        const auto fragment = co_await readFrame();
+        const auto fragment = co_await readFrame(mMaxMessageSize - frame->data.size());
         Z_CO_EXPECT(fragment);
 
         frame->data.append_range(fragment->data);
@@ -505,7 +521,7 @@ asyncio::http::ws::WebSocket::readInternalMessage() {
         frame->data.append_range(std::array{std::byte{0x00}, std::byte{0x00}, std::byte{0xff}, std::byte{0xff}});
 
         auto &[config, compressor, decompressor] = *mDeflateExtension;
-        auto decompressed = co_await decompressor.decompress(frame->data);
+        auto decompressed = co_await decompressor.decompress(frame->data, mMaxMessageSize);
         Z_CO_EXPECT(decompressed);
 
         frame->data = *std::move(decompressed);
@@ -767,6 +783,7 @@ asyncio::task::Task<void, std::error_code> asyncio::http::ws::WebSocket::StreamA
 }
 
 Z_DEFINE_ERROR_CATEGORY_INSTANCES(
+    asyncio::http::ws::Decompressor::Error,
     asyncio::http::ws::WebSocket::Error,
     asyncio::http::ws::CloseCode,
     asyncio::http::ws::WebSocket::StreamAdapter::Error
