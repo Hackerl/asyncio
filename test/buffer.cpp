@@ -83,12 +83,12 @@ ASYNC_TEST_CASE("buffer reader", "[buffer]") {
                 inputString.insert(inputString.begin() + static_cast<std::ptrdiff_t>(pos), '\n');
             }
 
-            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity};
+            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity, 102400uz};
             REQUIRE(co_await reader.readLine() == inputString.substr(0, pos));
         }
 
         SECTION("unexpected eof") {
-            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity};
+            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity, 102400uz};
             REQUIRE_ERROR(co_await reader.readLine(), asyncio::IOError::UnexpectedEOF);
         }
     }
@@ -100,7 +100,7 @@ ASYNC_TEST_CASE("buffer reader", "[buffer]") {
             const auto pos = GENERATE_REF(take(1, random(0uz, inputString.size() - 1)));
 
             inputString.insert(inputString.begin() + static_cast<std::ptrdiff_t>(pos), c);
-            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity};
+            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity, 102400uz};
 
             const auto data = co_await reader.readUntil(static_cast<std::byte>(c));
             REQUIRE(data);
@@ -108,8 +108,29 @@ ASYNC_TEST_CASE("buffer reader", "[buffer]") {
         }
 
         SECTION("unexpected eof") {
-            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity};
+            asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity, 102400uz};
             REQUIRE_ERROR(co_await reader.readUntil(static_cast<std::byte>(c)), asyncio::IOError::UnexpectedEOF);
+        }
+
+        SECTION("max length") {
+            const auto pos = GENERATE_REF(take(1, random(1uz, inputString.size() - 1)));
+            inputString.insert(inputString.begin() + static_cast<std::ptrdiff_t>(pos), c);
+
+            SECTION("exceeded") {
+                asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity, pos - 1};
+                REQUIRE_ERROR(
+                    co_await reader.readUntil(static_cast<std::byte>(c)),
+                    asyncio::BufReaderError::LengthExceeded
+                );
+            }
+
+            SECTION("exactly the limit") {
+                asyncio::BufReader reader{asyncio::StringReader{inputString}, capacity, pos};
+
+                const auto data = co_await reader.readUntil(static_cast<std::byte>(c));
+                REQUIRE(data);
+                REQUIRE_THAT(*data, Catch::Matchers::RangeEquals(std::as_bytes(std::span{inputString.data(), pos})));
+            }
         }
     }
 }

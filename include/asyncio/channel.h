@@ -106,12 +106,16 @@ namespace asyncio {
         Sender(Sender &&rhs) = default;
 
         Sender &operator=(const Sender &rhs) {
-            mCore = rhs.mCore;
-            ++mCore->sender.counter;
+            Sender tmp{rhs};
+            std::swap(mCore, tmp.mCore);
             return *this;
         }
 
-        Sender &operator=(Sender &&rhs) noexcept = default;
+        Sender &operator=(Sender &&rhs) noexcept {
+            Sender tmp{std::move(rhs)};
+            std::swap(mCore, tmp.mCore);
+            return *this;
+        }
 
         ~Sender() {
             if (!mCore)
@@ -400,12 +404,16 @@ namespace asyncio {
         Receiver(Receiver &&rhs) = default;
 
         Receiver &operator=(const Receiver &rhs) {
-            mCore = rhs.mCore;
-            ++mCore->receiver.counter;
+            Receiver tmp{rhs};
+            std::swap(mCore, tmp.mCore);
             return *this;
         }
 
-        Receiver &operator=(Receiver &&rhs) noexcept = default;
+        Receiver &operator=(Receiver &&rhs) noexcept {
+            Receiver tmp{std::move(rhs)};
+            std::swap(mCore, tmp.mCore);
+            return *this;
+        }
 
         ~Receiver() {
             if (!mCore)
@@ -418,10 +426,19 @@ namespace asyncio {
         }
 
         std::expected<T, TryReceiveError> tryReceive() {
-            const auto index = mCore->buffer.acquire();
+            auto index = mCore->buffer.acquire();
 
-            if (!index)
-                return std::unexpected{mCore->closed ? TryReceiveError::Disconnected : TryReceiveError::Empty};
+            if (!index) {
+                if (!mCore->closed)
+                    return std::unexpected{TryReceiveError::Empty};
+
+                // A sender may have committed an element and closed the channel after the first attempt.
+                // Closing happens after the commit, so once `closed` is observed, one more attempt sees it.
+                index = mCore->buffer.acquire();
+
+                if (!index)
+                    return std::unexpected{TryReceiveError::Disconnected};
+            }
 
             auto element = std::move(mCore->buffer[*index]);
 

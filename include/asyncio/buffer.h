@@ -8,17 +8,22 @@ namespace asyncio {
         BufReaderError,
         "asyncio::BufReader",
         InvalidArgument, "Invalid argument", std::errc::invalid_argument,
-        UnexpectedEOF, "Unexpected end of file", IOError::UnexpectedEOF
+        UnexpectedEOF, "Unexpected end of file", IOError::UnexpectedEOF,
+        LengthExceeded, "Length limit exceeded", std::errc::value_too_large
     )
 
     template<zero::meta::Implements<IReader> T>
     class BufReader final : public IBufReader {
         static constexpr auto DefaultBufferCapacity = 8192;
+        static constexpr auto DefaultMaxLength = 64 * 1024;
 
     public:
-        explicit BufReader(T reader, const std::size_t capacity = DefaultBufferCapacity)
-            : mReader{std::move(reader)}, mCapacity{capacity}, mHead{0}, mTail{0},
-              mBuffer{std::make_unique<std::byte[]>(capacity)} {
+        explicit BufReader(
+            T reader,
+            const std::size_t capacity = DefaultBufferCapacity,
+            const std::size_t maxLength = DefaultMaxLength
+        ) : mReader{std::move(reader)}, mCapacity{capacity}, mMaxLength{maxLength}, mHead{0}, mTail{0},
+            mBuffer{std::make_unique<std::byte[]>(capacity)} {
         }
 
         [[nodiscard]] std::size_t capacity() const {
@@ -64,6 +69,11 @@ namespace asyncio {
             co_return std::string{reinterpret_cast<const char *>(data->data()), data->size()};
         }
 
+        // Once `LengthExceeded` is returned the data can no longer be trusted, do not read from this reader again.
+        // The bytes before the current chunk are dropped with the error, and the rest of the overlong line is
+        // still in the buffer or the underlying reader, so a later call would return the tail of that line as if
+        // it were a whole one. Close the connection instead.
+        // `readLine` checks the length before it removes a trailing '\r', so the limit counts that '\r' as well.
         task::Task<std::vector<std::byte>, std::error_code> readUntil(const std::byte byte) override {
             std::vector<std::byte> data;
 
@@ -75,10 +85,19 @@ namespace asyncio {
                 const auto last = mBuffer.get() + mTail;
 
                 if (const auto it = std::find(first, last, byte); it != last) {
+                    const auto length = static_cast<std::size_t>(std::distance(first, it));
+
+                    if (length > mMaxLength - data.size())
+                        co_return std::unexpected{make_error_code(BufReaderError::LengthExceeded)};
+
                     data.append_range(std::ranges::subrange{first, it});
-                    mHead += std::distance(first, it) + 1;
+                    mHead += length + 1;
                     break;
                 }
+
+                if (const auto length = static_cast<std::size_t>(std::distance(first, last));
+                    length > mMaxLength - data.size())
+                    co_return std::unexpected{make_error_code(BufReaderError::LengthExceeded)};
 
                 data.append_range(std::ranges::subrange{first, last});
 
@@ -134,6 +153,7 @@ namespace asyncio {
     private:
         T mReader;
         std::size_t mCapacity;
+        std::size_t mMaxLength;
         std::size_t mHead;
         std::size_t mTail;
         std::unique_ptr<std::byte[]> mBuffer;
