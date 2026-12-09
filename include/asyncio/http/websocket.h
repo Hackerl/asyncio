@@ -217,7 +217,8 @@ namespace asyncio::http::ws {
             UnsupportedOpcode, "Unsupported opcode",
             ConnectionClosed, "Connection closed",
             UnexpectedCompressedMessage, "Unexpected compressed message",
-            MessageTooBig, "Message too big"
+            MessageTooBig, "Message too big",
+            InvalidFrame, "Invalid frame"
         )
 
         // `maxMessageSize` limits the size of a received message, counted after reassembly of fragments and
@@ -262,6 +263,7 @@ namespace asyncio::http::ws {
         std::shared_ptr<ICloseable> mCloseable;
         std::optional<DeflateExtension> mDeflateExtension;
         std::size_t mMaxMessageSize;
+        std::optional<Frame> mFragment;
     };
 
     class WebSocket::StreamAdapter : public IReader, public IWriter, public ICloseable, public IHalfCloseable {

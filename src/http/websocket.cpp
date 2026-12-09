@@ -51,6 +51,10 @@ Z_DEFINE_ERROR_CATEGORY_INSTANCE(ZLIBError)
 namespace {
     constexpr auto WebSocketMagic = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
+    constexpr bool isControlOpcode(const asyncio::http::ws::Opcode opcode) {
+        return std::to_underlying(opcode) & 0x8;
+    }
+
     std::expected<void, std::error_code>
     validateWebSocketAccept(const std::map<std::string, std::string> &headers, const std::string &key) {
         const auto it = headers.find("sec-websocket-accept");
@@ -472,6 +476,12 @@ asyncio::http::ws::WebSocket::readFrame(const std::size_t limit) {
     if (header.mask())
         co_return std::unexpected{Error::UnsupportedMaskedFrame};
 
+    // RFC 6455 5.5: control frames must not be fragmented, must not be compressed and carry at most 125 bytes.
+    const auto control = isControlOpcode(header.opcode());
+
+    if (control && (!header.final() || header.rsv1() || header.length() > MaxSingleBytePayloadLength))
+        co_return std::unexpected{Error::InvalidFrame};
+
     std::uint64_t size{};
 
     if (const auto length = header.length(); length == EightBytePayloadLength) {
@@ -488,7 +498,7 @@ asyncio::http::ws::WebSocket::readFrame(const std::size_t limit) {
         size = length;
     }
 
-    if (size > limit)
+    if (!control && size > limit)
         co_return std::unexpected{Error::MessageTooBig};
 
     std::vector<std::byte> data(size);
@@ -501,36 +511,55 @@ asyncio::task::Task<asyncio::http::ws::InternalMessage, std::error_code>
 asyncio::http::ws::WebSocket::readInternalMessage() {
     assert(mState != State::Closed);
 
-    auto frame = co_await readFrame(mMaxMessageSize);
-    Z_CO_EXPECT(frame);
+    while (true) {
+        auto frame = co_await readFrame(mFragment ? mMaxMessageSize - mFragment->data.size() : mMaxMessageSize);
+        Z_CO_EXPECT(frame);
 
-    auto final = frame->header.final();
+        const auto opcode = frame->header.opcode();
 
-    while (!final) {
-        const auto fragment = co_await readFrame(mMaxMessageSize - frame->data.size());
-        Z_CO_EXPECT(fragment);
+        // RFC 6455 5.4: control frames may be interleaved between the fragments of a message.
+        // The fragments received so far stay in `mFragment` until the message is complete.
+        if (isControlOpcode(opcode))
+            co_return InternalMessage{.opcode = opcode, .data = std::move(frame->data)};
 
-        frame->data.append_range(fragment->data);
-        final = fragment->header.final();
+        const auto final = frame->header.final();
+
+        if (!mFragment) {
+            if (opcode == Opcode::Continuation)
+                co_return std::unexpected{Error::InvalidFrame};
+
+            mFragment = *std::move(frame);
+        }
+        else {
+            if (opcode != Opcode::Continuation || frame->header.rsv1())
+                co_return std::unexpected{Error::InvalidFrame};
+
+            mFragment->data.append_range(frame->data);
+        }
+
+        if (final)
+            break;
     }
 
-    if (frame->header.rsv1()) {
+    auto [header, data] = *std::exchange(mFragment, std::nullopt);
+
+    if (header.rsv1()) {
         if (!mDeflateExtension)
             co_return std::unexpected{Error::UnexpectedCompressedMessage};
 
-        frame->data.append_range(std::array{std::byte{0x00}, std::byte{0x00}, std::byte{0xff}, std::byte{0xff}});
+        data.append_range(std::array{std::byte{0x00}, std::byte{0x00}, std::byte{0xff}, std::byte{0xff}});
 
         auto &[config, compressor, decompressor] = *mDeflateExtension;
-        auto decompressed = co_await decompressor.decompress(frame->data, mMaxMessageSize);
+        auto decompressed = co_await decompressor.decompress(data, mMaxMessageSize);
         Z_CO_EXPECT(decompressed);
 
-        frame->data = *std::move(decompressed);
+        data = *std::move(decompressed);
 
         if (config.serverNoContextTakeover)
             decompressor.reset();
     }
 
-    co_return InternalMessage{.opcode = frame->header.opcode(), .data = std::move(frame->data)};
+    co_return InternalMessage{.opcode = header.opcode(), .data = std::move(data)};
 }
 
 asyncio::task::Task<void, std::error_code>
