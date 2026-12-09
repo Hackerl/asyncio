@@ -1,6 +1,7 @@
 #include <asyncio/net/stream.h>
 #include <asyncio/net/dns.h>
 #include <asyncio/error.h>
+#include <zero/defer.h>
 
 #ifdef _WIN32
 #include <zero/os/windows/error.h>
@@ -204,20 +205,21 @@ asyncio::task::Task<void, std::error_code> asyncio::net::TCPStream::shutdown() {
 }
 
 asyncio::task::Task<void, std::error_code> asyncio::net::TCPStream::closeReset() {
-    const auto handle = mStream.mStream.release();
+    const auto handle = mStream.mStream.raw();
 
     Promise<void, std::error_code> promise;
     handle->data = &promise;
 
     Z_CO_EXPECT(uv::expected([&] {
         return uv_tcp_close_reset(
-            reinterpret_cast<uv_tcp_t *>(handle.get()),
+            reinterpret_cast<uv_tcp_t *>(handle),
             [](auto *h) {
                 static_cast<Promise<void, std::error_code> *>(h->data)->resolve();
             }
         );
     }));
 
+    Z_DEFER(mStream.mStream.release());
     co_return co_await promise.getFuture();
 }
 
