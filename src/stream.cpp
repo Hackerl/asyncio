@@ -157,6 +157,10 @@ asyncio::task::Task<std::size_t, std::error_code> asyncio::Stream::read(const st
                 buf->len = static_cast<decltype(uv_buf_t::len)>(span.size());
             },
             [](auto *handle, const ssize_t n, const uv_buf_t *) {
+                // libuv reports 0 when the stream was readable but no data was available (EAGAIN), EOF is UV_EOF.
+                if (n == 0)
+                    return;
+
                 zero::error::guard(uv::expected([&] {
                     return uv_read_stop(handle);
                 }));
