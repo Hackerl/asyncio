@@ -16,7 +16,8 @@ asyncio::fs::File::File(File &&rhs) noexcept : mFile{std::exchange(rhs.mFile, -1
 }
 
 asyncio::fs::File &asyncio::fs::File::operator=(File &&rhs) noexcept {
-    mFile = std::exchange(rhs.mFile, -1);
+    File tmp{std::move(rhs)};
+    std::swap(mFile, tmp.mFile);
     return *this;
 }
 
