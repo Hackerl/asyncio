@@ -246,7 +246,8 @@ namespace asyncio::uv {
         }
 
         Handle &operator=(Handle &&rhs) noexcept {
-            mHandle = std::move(rhs.mHandle);
+            Handle tmp{std::move(rhs)};
+            std::swap(mHandle, tmp.mHandle);
             return *this;
         }
 
