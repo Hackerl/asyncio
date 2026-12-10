@@ -6,6 +6,7 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #include <zero/defer.h>
+#include <zero/os/net.h>
 #include <asyncio/io.h>
 #include <asyncio/error.h>
 #include <asyncio/sync/mutex.h>
@@ -432,24 +433,26 @@ namespace asyncio::net::tls {
     task::Task<TLS<T>, std::error_code> connect(
         T stream,
         const Context context,
-        const std::optional<std::string> serverName = std::nullopt
+        const std::string serverName
     ) {
         std::unique_ptr<SSL, decltype(&SSL_free)> ssl{SSL_new(context.get()), SSL_free};
 
         if (!ssl)
             throw co_await error::StacktraceError<std::system_error>::make(openSSLError());
 
-        if (serverName) {
+        // The name is verified against the certificate. A DNS name matches the DNS SANs and an IP address
+        // matches the IP SANs. SNI must not carry an IP address (RFC 6066).
+        if (!zero::os::net::parseIP(serverName)) {
             Z_CO_EXPECT(expected([&] {
-                return SSL_set_tlsext_host_name(ssl.get(), serverName->c_str());
-            }));
-
-            SSL_set_hostflags(ssl.get(), X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
-
-            Z_CO_EXPECT(expected([&] {
-                return SSL_set1_host(ssl.get(), serverName->c_str());
+                return SSL_set_tlsext_host_name(ssl.get(), serverName.c_str());
             }));
         }
+
+        SSL_set_hostflags(ssl.get(), X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+
+        Z_CO_EXPECT(expected([&] {
+            return SSL_set1_host(ssl.get(), serverName.c_str());
+        }));
 
         std::unique_ptr<BIO, decltype(&BIO_free)> readBIO{BIO_new(BIO_s_mem()), BIO_free};
 

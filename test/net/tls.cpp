@@ -3,124 +3,131 @@
 #include <asyncio/net/stream.h>
 
 constexpr auto CACert = R"(-----BEGIN CERTIFICATE-----
-MIIDTTCCAjUCFCvK20SUCJA9JqCcIpXa4ATR9O+BMA0GCSqGSIb3DQEBCwUAMGMx
-CzAJBgNVBAYTAkNOMREwDwYDVQQIDAhwcm92aW5jZTENMAsGA1UEBwwEY2l0eTEV
-MBMGA1UECgwMb3JnYW5pemF0aW9uMQ4wDAYDVQQLDAVncm91cDELMAkGA1UEAwwC
-Q0EwHhcNMjQwNzAxMDcwOTQ2WhcNMzQwNjI5MDcwOTQ2WjBjMQswCQYDVQQGEwJD
-TjERMA8GA1UECAwIcHJvdmluY2UxDTALBgNVBAcMBGNpdHkxFTATBgNVBAoMDG9y
-Z2FuaXphdGlvbjEOMAwGA1UECwwFZ3JvdXAxCzAJBgNVBAMMAkNBMIIBIjANBgkq
-hkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlezRUr5SWQHwbulSj/LXrgsMTi7e8jGU
-yjMnaKRXDkXQD2tgWaJUd4EHFF51lLVsTCuNreCdJqDooyOEZLGtNmyGvCoJ6Ntm
-4VfD0MYWh+lrYWZ7g7CQ2iOsNcarrB+PIzv2aD73wER2ZSQtO0sD7HaBhLpbKMW3
-gZChIT0rjUf1nepvcoviLtgFVmIaWxis0BvQ91Y4F2ctYIRFeMrdoNJ1gSNdd5RL
-WclvaNXyMYIeJoRrlZRufaWEr9UQMpfVwIPQwhn8QRSP9mrMONHUeLSvT47yHUAO
-eJgsQbrak666xcX8rHKmRRolS6i/y2CWb07wm8u2DgByXAEaqWTQdwIDAQABMA0G
-CSqGSIb3DQEBCwUAA4IBAQB74c4gh68zkjvX08Q0JBmqDrUOqQc6fNAJ+HM3aUtO
-kHt0qXlntmenv0TqPj6kzr7q2j8ewPbppbmsqPTULEJUqIJdrWayXvRJJ2KpbYjo
-Qa4/zgiRT3hN6cDIoS2VFbTPBIR5reOyKGe4hU6UF5kVo5F6aSEiU7bhwEqv28cD
-2RafSS23ubvd2R4CIgyn9WdT7UG6OcW8TLPxPJoIaH6y97z6nwCB1IitHAYgpLR3
-qhglQgrFE59S2EbeX7k9yZgrhmnH30y+rMxQley2UpuZ0cwq0Urk/oHIDQ98PH0G
-AAvp/KZkANu0m1tD1VBcbWF5o502z4+7Z+loklS4iDPx
+MIIDpzCCAo+gAwIBAgIUdLWr14YVyUTYfjib4w/pUyTd1vkwDQYJKoZIhvcNAQEL
+BQAwYzELMAkGA1UEBhMCQ04xETAPBgNVBAgMCHByb3ZpbmNlMQ0wCwYDVQQHDARj
+aXR5MRUwEwYDVQQKDAxvcmdhbml6YXRpb24xDjAMBgNVBAsMBWdyb3VwMQswCQYD
+VQQDDAJDQTAeFw0yNjEyMTAwNzUwMDNaFw0zNjEyMDcwNzUwMDNaMGMxCzAJBgNV
+BAYTAkNOMREwDwYDVQQIDAhwcm92aW5jZTENMAsGA1UEBwwEY2l0eTEVMBMGA1UE
+CgwMb3JnYW5pemF0aW9uMQ4wDAYDVQQLDAVncm91cDELMAkGA1UEAwwCQ0EwggEi
+MA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCNYz+k7ol+D3WwK7I1xVWdbpL7
+S8NKD1ajOdtjTPABfz8dLwffmG0cKn3v4pOok+zznIZutJDtYpj9LgowBhd0t9/9
+EcARfbCqnfkKC7A+vjtZ5Hfl0EtVZOfMKXvtA7OM9OlQS7Jaz4rAUk3dbNLY5UHx
+OwI6JOA0+rT9UC9VO2y+WhfGwC8XJcZmbwOIFfsasXQMskEyUgaApnRhaG11yEey
+S6ARrJs15LeuBozqTeRuyr+T3SiBubwzh2eZXm6cMXdFM4gT8aDEftrRMi8jd7Wv
+KuCfAc8ntsdKDZ117dotQPXCtzXUVZR3ix9eOYUCtqiNoy5+6i6JLylFdRfrAgMB
+AAGjUzBRMB0GA1UdDgQWBBRWyzB4Cinb29rMrWEQYAhD+PCujzAfBgNVHSMEGDAW
+gBRWyzB4Cinb29rMrWEQYAhD+PCujzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3
+DQEBCwUAA4IBAQA+EbsPtXZgn1DM3xzVUIk4XVPDg9oJsoWKce5ZimNb5d4BF2+H
+shnqf4+VusN4STMmivBTpMJQAM9guwxNOKqhqhtOd8z8B+RlQuHNStn9LroiTwMW
+bAGGmAvUDCOufFPdBBbpifPoHN59XKkCmDzcSP2xf+emDVsf2edxtsN8v9EIdHW4
+ZRZ44KFyPanPSUJj6DVpk+wd7aIIdh/URlw9gx8ExXsjEYOxS6044QxquU5MQQdN
+TlpwK9DbdphwM4qJ3d2+HGRyjyrw/i8oobcGl+bkr5PwTxTYs9wN0O2q64ntkORD
+09kkinmtzLS9uE+37xi3SddnlyrBOD+3bN4f
 -----END CERTIFICATE-----)";
 
 constexpr auto ServerCert = R"(-----BEGIN CERTIFICATE-----
-MIIDVDCCAjwCFHaLVGbQ4Fhrr5vqKSo8FBT3CRGGMA0GCSqGSIb3DQEBCwUAMGMx
-CzAJBgNVBAYTAkNOMREwDwYDVQQIDAhwcm92aW5jZTENMAsGA1UEBwwEY2l0eTEV
-MBMGA1UECgwMb3JnYW5pemF0aW9uMQ4wDAYDVQQLDAVncm91cDELMAkGA1UEAwwC
-Q0EwHhcNMjQwNzAxMDcwOTQ2WhcNMzQwNjI5MDcwOTQ2WjBqMQswCQYDVQQGEwJD
-TjERMA8GA1UECAwIcHJvdmluY2UxDTALBgNVBAcMBGNpdHkxFTATBgNVBAoMDG9y
-Z2FuaXphdGlvbjEOMAwGA1UECwwFZ3JvdXAxEjAQBgNVBAMMCWxvY2FsaG9zdDCC
-ASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAJsXNpubaCZfLfJzwdKxoTYC
-nGkrAaZADz8uDk8SUQI50f6SUMhXMzPNk2io+fbOUOZDPR1diPV4VsdOMTMCSlQS
-Dss4XzCrl4YpZ9E3BCNgqUxEAvn8coNhw5G1mmMTwtdIhgkPDirLGYIPLb1yKejo
-W3ocGQPrLj3k7/yt+TsEL6gS4miJj8NHnz3vymmM7JrJzyrUqq9W1CFpilqaakR4
-BoSHOfgApdMbaGtS/U0bHFyVzVOUJnOksr/PgX6zFKniawg3wl+7YqfxjSFhXCSG
-JB1/kCtc+tcibfBaNXk2cxSWmyI6i4L9ernXO+wYeFpppA/HzTIa5DtRYHtaGmsC
-AwEAATANBgkqhkiG9w0BAQsFAAOCAQEATncbocQR6QC36bZawiBi853+fJdhqjpV
-sXvndkjENwGVBE96izkYfZ/Ashf57yUalARQ59JtTB1RXR/jqVbU0T+xHWYXzUxw
-EMnRHBo6alkBi67Od7kz1SYyw9C54vPoT5qIUT4CXIm376mwsJFoge1zFDV/TW9N
-w5jX4Qipo7iFEn+4Dhio+ayJM/SY0qx3I6PHmJqRbZXPdJELfwvtZnKqIqXsgsFw
-9pEdHj7p8pXUYP2HiVooGVEy/VSDgPshnwnZaNElACIUy2Ao+RMC6oeqrEAeQn3f
-2bhrfqj73zv0xjvd2dV2aPdziXNkqneOT06T3e4WgiJ78YKtRNd3wg==
+MIIDyzCCArOgAwIBAgIURizCJU7RlgwmPnZw0TGRZOR4Vv8wDQYJKoZIhvcNAQEL
+BQAwYzELMAkGA1UEBhMCQ04xETAPBgNVBAgMCHByb3ZpbmNlMQ0wCwYDVQQHDARj
+aXR5MRUwEwYDVQQKDAxvcmdhbml6YXRpb24xDjAMBgNVBAsMBWdyb3VwMQswCQYD
+VQQDDAJDQTAeFw0yNjEyMTAwNzUwMDNaFw0zNjEyMDcwNzUwMDNaMGoxCzAJBgNV
+BAYTAkNOMREwDwYDVQQIDAhwcm92aW5jZTENMAsGA1UEBwwEY2l0eTEVMBMGA1UE
+CgwMb3JnYW5pemF0aW9uMQ4wDAYDVQQLDAVncm91cDESMBAGA1UEAwwJbG9jYWxo
+b3N0MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqD1qtXjCWFyj/SxV
+Lr2iHniJAU6zxIFTU3aRA32FhiF9LWQavudvUTmtFKRT2E8WgwObIaGnR7fXz3Zb
+ESUXdJDYrK+RPtPZdX16A24SwkszVtK2LCJ5CqdruMDTrp49BbVjHT6bizHuiOfl
+SMLuLywaZdbwTlV8C5Yay/3TogdIbJQtD5N5bCg2ZmU1tJW3uxqWeeMnXRAoKPgj
+cBftltZ/zhoalt2gl4aEEP78ljMsedf1pLUU/MA+CIhiN52EkTcxOY4rtAzmjTJm
+DOLp8pFKQoUq6l+W20FSFkMkxm1KzunKYKGdMFbxzYLU990AZHZ6gEFOqkooTqlw
+wuwlpwIDAQABo3AwbjAsBgNVHREEJTAjgglsb2NhbGhvc3SHBH8AAAGHEAAAAAAA
+AAAAAAAAAAAAAAEwHQYDVR0OBBYEFOZAN+YOrsDXPWhTQkFBgCqTHtL2MB8GA1Ud
+IwQYMBaAFFbLMHgKKdvb2sytYRBgCEP48K6PMA0GCSqGSIb3DQEBCwUAA4IBAQBl
+wXoO39c/VlDnNugj8Hg5CeDUEOjNRTDq1A1tkn0TP1AS5cMzIVClxOpYJw0JsqH7
+dr+wjrELdHgDSnUiQBswH9NfV+bqoimWmGbckwX2kpLAhWxmgX1f6RFjoYd8lyI7
+cHNPxpCibMeyJxn+SSiu/Jp4ekXjD9vPVLkgopv92RfF7ajxr2gUP8d9fG/kDVxd
+nJUKHfU2OQ1qq9schRd+KIjGvNQ3+e2iZIY4zVnrEMihHPbN+6GZ2HetsDYbcWzb
+n/hoEp2oMCE/PDx74JDKY7dIOyK91Bz/9JfWNt7llYllGNGTMOZAFfAR0/ffXwXI
+Rc4DQnjjtYqdbmHIsAh2
 -----END CERTIFICATE-----)";
 
 constexpr auto ServerKey = R"(-----BEGIN PRIVATE KEY-----
-MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCbFzabm2gmXy3y
-c8HSsaE2ApxpKwGmQA8/Lg5PElECOdH+klDIVzMzzZNoqPn2zlDmQz0dXYj1eFbH
-TjEzAkpUEg7LOF8wq5eGKWfRNwQjYKlMRAL5/HKDYcORtZpjE8LXSIYJDw4qyxmC
-Dy29cino6Ft6HBkD6y495O/8rfk7BC+oEuJoiY/DR58978ppjOyayc8q1KqvVtQh
-aYpammpEeAaEhzn4AKXTG2hrUv1NGxxclc1TlCZzpLK/z4F+sxSp4msIN8Jfu2Kn
-8Y0hYVwkhiQdf5ArXPrXIm3wWjV5NnMUlpsiOouC/Xq51zvsGHhaaaQPx80yGuQ7
-UWB7WhprAgMBAAECggEAGCGvMtx7gtJMfpfZu27oJqnsAcaEpdmnMFgk4dN3x2Di
-do9NrTPkQ6s5GeUw/7Yaiw7rSNEaU8I7E8fsNS5Qt8QXiTIRnavAEqAJXK8IIHkU
-iUlhLS9FTNa+whf/wxV6u69igQZWrfyW0NCLzW52FvIQnxoVdQajAKkerl0OP/Wo
-j0c4erKnvwmBRvZHcg/dwz0vrlGU56gmGsI/rEOu/uEPiHe1YivM5hsg8yCRScxO
-gZ8usYFmr43HVH1cDoLO7pTpql6TUq7iPsUBZ8ZsttZxgQ9hF90xXLqM6dloMhkP
-1zHPQOtOakFIN66Wu0BNoitf7sq0A/I16OeSqQMkAQKBgQDYzxGjXzbf0LT9GnXR
-prg1jurg1VU53s/vzrKpkkwQL0hnsgu4WUsJC1A/zbrkYCRNrPKWXtoF0Q8NvOHy
-GECeWW5j0k+qpaGi6ca0hE+suAM6IxI62vDQ1bpNBMYMvmrfzD19vtuMm+34ijfm
-hapnNSesKCNXO0pZoMHndILCXQKBgQC3IBtLTmYsjsrcGgxa0+tY18exy0pWvdsq
-aLsI2m5WRPvYJ/2z2VL1PBPRfwdiTjq/4ExPtWTmot/ICLOSUMkFJCwwd5L+7OyB
-Abv61i2OSZ7SW+CxhGpTZYaud3hkbJI4ob76X8I5zxoGHJKnXL8/8gTceD7mmbzh
-OFj03IUTZwKBgHd/mj8rybkO9dLTdMD7XWjXvwnxS6o77uxERyFDq3z4MrZE4kTX
-oo33mGGyaSJbA2d0vbi3yv+NvPhbdUXUrDkbHccTMiniZPbAV29Dxg5y1gSDNBcQ
-ec8BHlA5I1f+1DVKA1J9kdEsWLu2ox0B62w7VgSDkwcPfOltu7Jw+2lZAoGATmOq
-C2R2DGDbqbhkzYSl3BQSYaNaISOIa/EFD1choEBLZk5IJfLDtkKPYUB1UrmWIIjN
-YdmOZcQW8zP2Wo3GXzMKz3yAKiwVWWv6ofeI7L3LBNVbq+G4+hYdvxVZLfPj6+Yh
-MGBJbiGfTDpy9L2ZCLB7MD0w/9mTpv1N5xN2y8UCgYBz9afIh9uqXcMAK+wnLPVc
-50m78p0g6W0i1UMqzNa0Hn03DkAIDsZdBwL5S1EszZqTuGAWOE1SI3yTEyWWUYus
-hRtEqBlavZs7O3Vfmx5nrEaw54becy537a59C+aTA/FH0FxPYi0SupydCsued70Q
-IlQYsvqGkLQYa89tFQZxHA==
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCoPWq1eMJYXKP9
+LFUuvaIeeIkBTrPEgVNTdpEDfYWGIX0tZBq+529ROa0UpFPYTxaDA5shoadHt9fP
+dlsRJRd0kNisr5E+09l1fXoDbhLCSzNW0rYsInkKp2u4wNOunj0FtWMdPpuLMe6I
+5+VIwu4vLBpl1vBOVXwLlhrL/dOiB0hslC0Pk3lsKDZmZTW0lbe7GpZ54yddECgo
++CNwF+2W1n/OGhqW3aCXhoQQ/vyWMyx51/WktRT8wD4IiGI3nYSRNzE5jiu0DOaN
+MmYM4unykUpChSrqX5bbQVIWQyTGbUrO6cpgoZ0wVvHNgtT33QBkdnqAQU6qSihO
+qXDC7CWnAgMBAAECggEANjBaD4uO5ZEpTOGbqktwTWo7js0/v9p78VUuTjZ+7H4a
+6KTmrHi09S+jnRN04iZPNPHTZNjBnasMewk/Od19mZESCUUffmIUF/DLfRFWP3ij
+V6LVBJAx9omIe+C4DfVv6EfNXd0Nkp8JmtU+l9oZh94nvoelrUWBh+XYSb4/DV/P
+EClGczWGAdjiLgNzebx3CRxFRXqpGmGj7EX8pZIY6gOaNzbFAAknb4HM6PWc9Goj
+M9tqhx33gxlE5qKV4YNR/go+tR7bBNVaVTUkBBD+3XGHWWqQzREwRRL5h76JLbC6
+OZU3b68nlKvv5iUIP7Zuo/+dFWhaofKz//QAFSkDwQKBgQDgL3V/2U+Fq4/je9kE
+8CbTo/7PqxTWpN2YyTCvJH1FFGiftdXTCuD3/Oy7Y+m2xBgYKssReHL+HmrI/l9f
+2bFj8ksDPHl/V2TBD55Slo5xlB5JljzyZ2nLxwn4qCO8gh9456dHN1EtNSYiQy5c
+W3FXus54yUe4v7+tdcotLxSixwKBgQDAHXy0v9pCFFx2Sx+kp9yGz3rHbet/zE7c
+rRGmxoUNoKHyvK4HaByiGHUUt/efOXrOeoIGxCldpNobrE+9AiOIL33xh0d8Zr4P
+EnNBl8Pyf/08Fh698W4O0fXm4H8hfOFKrXqaGIKqm5hfdOz7bwsPDNs7fXLieT3S
+iIoUbHmGIQKBgQCUHWbxD/8lHmNTdYi9ZXkRjSEVzT9YTNaHUi1TGbWWBVTWaAmc
+hGx8C2PQrsND2CzfEq7VnRHEaQ4+OymCJ0627Oa4faT8CB5uG0aL5CK6UZTtI1Cj
+CsXwN1GUMmph6kqm085GE/sS9jF6o44mwNeSkb5GOR2kpzMZhGAOGDP3EwKBgHTc
++xEQa3oq3Jvw0szcd59h8rQBv3G8HHTMqqIivKkvf5QjBlHnGRPZgM8boXuwAW48
+w3/OL8ORFkQjK1Y0SNz81sXnnqqj7RVKCeZqpX2MMcUtR4IPrP1C5yyMf4klZ/5/
+TMcUBdg2UhgvDkFcqQN8tJeZlhsB2YOKH0SRP9NBAoGAHawBxN6dH7WtEE5EpERk
+BkFuKfTNxszixsr9/3Gq7T3itsD/GtEtIZvQCqRZeCFP3NuhWD5i6QXgqth+VaUy
+xmmn604FI2MHrKQ0xQk5iUXvSQtR1iduURH575W9VlDGAlkEMZ5CWrx+Gt4Fc9Wx
+PFOslT3cFmyYLVfwLOI7eFo=
 -----END PRIVATE KEY-----)";
 
 constexpr auto ClientCert = R"(-----BEGIN CERTIFICATE-----
-MIIDUTCCAjkCFHaLVGbQ4Fhrr5vqKSo8FBT3CRGHMA0GCSqGSIb3DQEBCwUAMGMx
-CzAJBgNVBAYTAkNOMREwDwYDVQQIDAhwcm92aW5jZTENMAsGA1UEBwwEY2l0eTEV
-MBMGA1UECgwMb3JnYW5pemF0aW9uMQ4wDAYDVQQLDAVncm91cDELMAkGA1UEAwwC
-Q0EwHhcNMjQwNzAxMDcwOTQ3WhcNMzQwNjI5MDcwOTQ3WjBnMQswCQYDVQQGEwJD
-TjERMA8GA1UECAwIcHJvdmluY2UxDTALBgNVBAcMBGNpdHkxFTATBgNVBAoMDG9y
-Z2FuaXphdGlvbjEOMAwGA1UECwwFZ3JvdXAxDzANBgNVBAMMBmNsaWVudDCCASIw
-DQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALad3rfrN19aJzx7dKeqI/lyh8kq
-SArIj7m8EKmof7pleY4mXVly3Bu968WLtrQ7ThR7LoMhSZU3PETOWmPnXXkztBL9
-1A4LeORpEQ8gI5j7RSRf4KWNbc/YaPFWh67hmIVL6c23dZDjCMr+pStpxyEWK9iN
-LKAfeu8zxeWJRfWU0GpEUXv+iAan/ZNTp9tD0MKxVXNHJVilsQP6muIleroxG68H
-7w68JO9HV/hJj0cEOPHm3wHEELL+FERhrk/iHgk0EhdT6kfpRX9HMCz3SzntK6Az
-NZPRclh1iOzGe3+TRRaeq2+CzlT0lh5CRlINEj/KEDuKfxa93l2gdWyKmkkCAwEA
-ATANBgkqhkiG9w0BAQsFAAOCAQEAN0+sMfhR0uM/JxtK09Ur9CZ4m4ZUb0TH+9vI
-udrcGlOGBr6NGPZYIFADPzqeGG/OcExW1UptqT6dgAWW+yD7PG4CUX02C/nBxVh2
-RTvT02kmuYTMnHaRKlTOsSvKtWMFZ6RKa9/GLxyUpdIzL87H/M4l5vk1QvtdfM98
-H0tCWi1WQLhDNXt0xxi+3RUL0syzraqpMvaLNPTIyWKYyEGF/QrhkxXnY4FOZRrW
-VibLVnnMjsElEQCztj+VYfoFWnXJsw37sTeMAo//uTF29lyziqMaybfphMVu2+F2
-KA/lhyr+GODHSYcB9R2zCJ53ebgUx29HBhk2QCoDioLaHkTMOw==
+MIIDpTCCAo2gAwIBAgIURizCJU7RlgwmPnZw0TGRZOR4VwAwDQYJKoZIhvcNAQEL
+BQAwYzELMAkGA1UEBhMCQ04xETAPBgNVBAgMCHByb3ZpbmNlMQ0wCwYDVQQHDARj
+aXR5MRUwEwYDVQQKDAxvcmdhbml6YXRpb24xDjAMBgNVBAsMBWdyb3VwMQswCQYD
+VQQDDAJDQTAeFw0yNjEyMTAwNzUwMDNaFw0zNjEyMDcwNzUwMDNaMGcxCzAJBgNV
+BAYTAkNOMREwDwYDVQQIDAhwcm92aW5jZTENMAsGA1UEBwwEY2l0eTEVMBMGA1UE
+CgwMb3JnYW5pemF0aW9uMQ4wDAYDVQQLDAVncm91cDEPMA0GA1UEAwwGY2xpZW50
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp8+66f5LYTm1UavNTHNg
+0pFuO+8SVUIlPJ7h/J46/3svJTS74OX54RjAJ8943IYxc2vq0ZEzOUTMCbJxISZd
+ggAjdf9bJRyoaHi+wcjI7p87Lt3EKuvSmeRxBVN/8L+2JcIsh7mjCIOaAcdcBE4Z
+DdxhWzlq2rWFDg95Ji4czVxNHaj0liI1SosQrheH1heWx4QFnO30AB0kIEKmNvwX
+4HW5ZVhFye+cJBAKhOxQ5mHXX3KJvQ/JAIEar/nO6vwrUjFncG9aUIud32d6Nuor
+8kCiNBV64/EZeutj3M6MqHwgv6oMKx+c5M61LkbkpRTboZIj+/U97y0/eEjwjaU5
+IwIDAQABo00wSzAJBgNVHRMEAjAAMB0GA1UdDgQWBBSQmR4SojKEEwzgBgyCYkcQ
+3da9PzAfBgNVHSMEGDAWgBRWyzB4Cinb29rMrWEQYAhD+PCujzANBgkqhkiG9w0B
+AQsFAAOCAQEAFzuEuOn0VZRH18A63vhmqczs2AOE3qWAvQp9M5Lx2jnuc7I7np+Z
+oVh1MWJ7Ny1vZG793+GDedxVE0QnwFJCOpkyZLOgiw8dmjioouO/bmTp10OyP/bk
+y7D3PqsDxQ3Vubt90XB+rqUeaCXOKzhFhy7oXIWRLv72JIpL7650kthuzYK7vqZJ
+N0VcqbwNMWLH99i4UAMdDcT9DuejTI8giYP8be2TrX8to0Qzcx2UMftNEaUsxQ0A
+7ppInvO6fa3kSu46lDFWFaSKbyk65L+qK7TVa6XgY1ADyUWtnRlxjB9ExS/F8Dzy
+rvk4CdtvCts/8nGwhTR6fyGesGVCYVOczw==
 -----END CERTIFICATE-----)";
 
 constexpr auto ClientKey = R"(-----BEGIN PRIVATE KEY-----
-MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC2nd636zdfWic8
-e3SnqiP5cofJKkgKyI+5vBCpqH+6ZXmOJl1ZctwbvevFi7a0O04Uey6DIUmVNzxE
-zlpj5115M7QS/dQOC3jkaREPICOY+0UkX+CljW3P2GjxVoeu4ZiFS+nNt3WQ4wjK
-/qUracchFivYjSygH3rvM8XliUX1lNBqRFF7/ogGp/2TU6fbQ9DCsVVzRyVYpbED
-+priJXq6MRuvB+8OvCTvR1f4SY9HBDjx5t8BxBCy/hREYa5P4h4JNBIXU+pH6UV/
-RzAs90s57SugMzWT0XJYdYjsxnt/k0UWnqtvgs5U9JYeQkZSDRI/yhA7in8Wvd5d
-oHVsippJAgMBAAECggEAH4D4rS3s7Yw1/J8nrs0RS7VQa4nZx9J1yQsCrOIett9O
-qxE/RXElO7v18qx5pnocrDfb/E8/zHgs84nN2jJN09zxkd0sOggMoQrnIH7g5UFj
-2jSYIrdVXGfvIsNUwPy2PTitawndRFOGbs6jW+vxqGmUwtUH/8+ue5mo6EJYSVdJ
-XmDeOtDJ1kxlG61cAkke3wFJINRPtZ/RKAP99xVbUzdn60Ho5r7e1YjPwLsnhQlD
-tqT4/kXQHNN50gPxpKRa3rVaCqDoNVpo+9xhAAB1+ZGH0VLFFLhfh1FajNqL0e3/
-Jji/KdNh3GErTaXp+avrCjMfTZtvLEIqA813shoIoQKBgQD9C/eF4QjY8/fJAPqi
-VRWuP2yAXaN3murYhl+C3XEM/pw2JbcxdkROM0Q1TV6DRgSAZPtlE5ojmhyaUdNm
-4sLN9PHiUmiAnzqlmvbE7MYi1q2MDsbSQ/7nWBm7lRR563lxs32mXoTCuzQsU+sE
-iCgwbCE1GVum65Ad6KqJWChXHQKBgQC4v3pLLqiXxYQn49n1AL41Kum26/Gl/60y
-bouEF0mLkCLXcAEriM3vuROis120XyzmJ7xuwwiWULoy83eCDtZp9V5h8jqky89Q
-LtLSflYQ7dV80InQgdSHqEIJnPUmS2BPpW35XqUcf188wgaoMGDEhjenLKCVmwyk
-SjkAbDLsHQKBgD+fqKayxCS4gs65PktelUrwi3ljEdzayL2UW6NtxiT8R46dwQfg
-sp/u5/F2+JKNIkieG094tELLVvG+LScrUMu0ELVU/w2H+5jz86Pj3JWZ4JzcgkUP
-76F/V0kA3Nsix7A87xTLoxnLM/0JRIgpK+Gw7lCJha/cfqnmfCp4TfxJAoGAYy13
-i1C69O71qSxqX1pMweINoUM8cG63HbG2d+zAcImqCpl4J1TDqQNkBR3hGelWAyAl
-yhgtTfR8YMnOyCUK+crdJhuRW9KFsnfQeWuU7HWg++Y/dY2c+E5dVSfLewlP5LHc
-PdiPLqM6DzXhuPxvllCvI7GTa3zW5oNp4k4zcAkCgYEAu4FdXOhAzP3Md4sRqPzk
-Et4LoWkYWPBHwIiBqwh4VIA1Jri8N2vlqLRJyxSZniMAzIGTx1Irb/EW4BxsxUoV
-7TiD2Qn5X77L8AsVbDeZPay/I5vkxdNGWtwpgvvFD8c0SVRFjaiEqp6cShR9VZFz
-FReHT5LzsIm40VPPdsITh6c=
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCnz7rp/kthObVR
+q81Mc2DSkW477xJVQiU8nuH8njr/ey8lNLvg5fnhGMAnz3jchjFza+rRkTM5RMwJ
+snEhJl2CACN1/1slHKhoeL7ByMjunzsu3cQq69KZ5HEFU3/wv7YlwiyHuaMIg5oB
+x1wEThkN3GFbOWratYUOD3kmLhzNXE0dqPSWIjVKixCuF4fWF5bHhAWc7fQAHSQg
+QqY2/BfgdbllWEXJ75wkEAqE7FDmYddfcom9D8kAgRqv+c7q/CtSMWdwb1pQi53f
+Z3o26ivyQKI0FXrj8Rl662PczoyofCC/qgwrH5zkzrUuRuSlFNuhkiP79T3vLT94
+SPCNpTkjAgMBAAECggEAEvRBThldQEUOuC5/M3RmFO086zjB9FlSmrnuF+TIuynv
+FZ+9h4B9Ady+z4BSoW3oJfukJo7k9JdTCIFcNSdVMSV82+C/gGiak6TtFDbujcKf
+Ilhaxjz5U6KG1YLXP5ptI29ULPGzJXdf13WXbMZkHrmr/BbMfUQ6xsTJT/OuEyUm
+jn3BWtflQ02S+Fbn+yO+0U7zgUw7lGcs39H4jzg74BQvn/mNKtHvUn97qg6mhPBE
+TdlCgzlIenB6HsQ6ROdhK+HXE9ihpPSZnh2bJ61/6Y45TPQsVkpW0BIuNLZDerKT
+HgRBaTm+OB4+I5apUykYsk4v29WP9fMOmAOnZcSSWQKBgQDao+vFiKndE6uwoKh2
+S/mNXLxJkTj4yAUnzzzCAZ3oacJG28NpFuPLiaRQUly1z+sZ7fgw4RwnZRYisUvw
+VNnSAcn/f4KuQaQf16vgLpcBVTiah8FWTRl/Acq9jsRLVExDCVt2v8ojcPgZsSaG
+BiMGCCY8U2uum/uPH+EzxkV+tQKBgQDEfGEvWs1WCkzBBEAas96K6HoT20yCG6yj
+yEvFnk1OJtJx1CNIy4/9Icy0tu+6gQMVcXhOQoW/A0kmS0IstNtMwz6TWr/G68Uz
+NmPXjA33lspBx3Xi9NcgkCA8kCu/pyPNgatShI01PDY1+t48sFw680A7R+43jpLc
+nChatTrndwKBgC94SZdgvaifPbaimxDcG/mCOesrGZiCLQRgrUtd+H/efmzOCBZH
+/vtRDhjWWQSseNnvXeSW63ruKqkrn1Y1xfkfpFDRyXi2DcFQHSQWWXjTnO+ILATl
+xnRZ2j/fwGSuj8Q6Qt58c5HQVD2XxcpxiKclm8+bORT3Dt4bSNTp5mrFAoGBAIWf
+NJR4wvXFcWc+Vb4THsAG06aXV9OPsHt9ppIRUu9YFXvV0d0amqSCDO3FDwkd3ZQC
+o9dNBBnfySpiufEfWZg9m1uoto04H9bxITsgAwuin4/WbsRWz8pUWaf2P9pJd161
+1WX7wPA4L4HMRsCtCzwH22G1TDq6GgQvqn3ti86HAoGAYbbqyA4r4+JXJyZviK2Q
+jzQPi4e530uKPe7FA6w0ZFt4m8xJopk6I7L48BuWOKKS9fRaQiZJq2KAbzmvq2UR
+FHSBxSSiKLslUKNlhqfN0l7W+3FpY0CopPqX0qpkMlOrpsOoWsXYk38Nl6VGaDOZ
+kG2Tk45rOptWNMzJkor/k4U=
 -----END PRIVATE KEY-----)";
 
 ASYNC_TEST_CASE("tls stream", "[net::tls]") {
@@ -155,7 +162,7 @@ ASYNC_TEST_CASE("tls stream", "[net::tls]") {
             return asyncio::net::tls::accept(std::move(stream), std::move(serverContext));
         }),
         asyncio::net::TCPStream::connect(address).andThen([&](asyncio::net::TCPStream &&stream) {
-            return asyncio::net::tls::connect(std::move(stream), std::move(clientContext));
+            return asyncio::net::tls::connect(std::move(stream), std::move(clientContext), "127.0.0.1");
         })
     ));
 
@@ -211,5 +218,55 @@ ASYNC_TEST_CASE("tls stream", "[net::tls]") {
 
         co_await asyncio::error::guard(server.shutdown());
         REQUIRE(co_await task);
+    }
+}
+
+ASYNC_TEST_CASE("tls server name", "[net::tls]") {
+    const auto ca = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(CACert));
+
+    auto serverCert = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(ServerCert));
+    auto serverKey = co_await asyncio::error::guard(asyncio::net::tls::PrivateKey::load(ServerKey));
+
+    auto serverContext = co_await asyncio::error::guard(
+        asyncio::net::tls::ServerConfig{}
+        .certKeyPairs({{.cert = std::move(serverCert), .key = std::move(serverKey)}})
+        .build()
+    );
+
+    auto clientContext = co_await asyncio::error::guard(
+        asyncio::net::tls::ClientConfig{}
+        .rootCAs({ca})
+        .build()
+    );
+
+    auto listener = co_await asyncio::error::guard(asyncio::net::TCPListener::listen("127.0.0.1", 0));
+    const auto address = co_await asyncio::error::guard(listener.address());
+
+    auto task = listener.accept().andThen([&](asyncio::net::TCPStream &&stream) {
+        return asyncio::net::tls::accept(std::move(stream), std::move(serverContext));
+    });
+
+    SECTION("matching name") {
+        const auto name = GENERATE("localhost", "127.0.0.1", "::1");
+
+        const auto client = co_await asyncio::net::TCPStream::connect(address)
+            .andThen([&](asyncio::net::TCPStream &&stream) {
+                return asyncio::net::tls::connect(std::move(stream), std::move(clientContext), name);
+            });
+        REQUIRE(client);
+        REQUIRE(co_await task);
+    }
+
+    SECTION("mismatched name") {
+        const auto name = GENERATE("example.com", "127.0.0.2", "::2");
+
+        const auto client = co_await asyncio::net::TCPStream::connect(address)
+            .andThen([&](asyncio::net::TCPStream &&stream) {
+                return asyncio::net::tls::connect(std::move(stream), std::move(clientContext), name);
+            });
+        REQUIRE_FALSE(client);
+
+        // The server side fails too, because the client aborts the handshake.
+        REQUIRE_FALSE(co_await task);
     }
 }
