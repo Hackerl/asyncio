@@ -271,6 +271,11 @@ asyncio::net::UDPSocket::readFrom(const std::span<std::byte> data) {
                 buf->len = static_cast<decltype(uv_buf_t::len)>(span.size());
             },
             [](auto *handle, const ssize_t n, const uv_buf_t *, const sockaddr *addr, const unsigned) {
+                // libuv reports (0, NULL) when the socket was readable but no datagram was available.
+                // An empty datagram is reported with a valid address.
+                if (n == 0 && !addr)
+                    return;
+
                 zero::error::guard(uv::expected([&] {
                     return uv_udp_recv_stop(handle);
                 }));
