@@ -104,8 +104,9 @@ asyncio::task::Task<void, std::error_code>
 asyncio::http::Response::output(std::filesystem::path path) {
     auto file = co_await fs::open(std::move(path), O_WRONLY | O_CREAT | O_TRUNC);
     Z_CO_EXPECT(file);
+
     Z_CO_EXPECT(co_await copy(*this, *file));
-    co_return {};
+    co_return co_await file->close();
 }
 
 asyncio::task::Task<std::size_t, std::error_code>

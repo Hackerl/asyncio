@@ -251,14 +251,18 @@ asyncio::task::Task<void, std::error_code>
 asyncio::fs::write(std::filesystem::path path, const std::span<const std::byte> content) {
     auto file = co_await open(std::move(path), O_WRONLY | O_CREAT | O_TRUNC);
     Z_CO_EXPECT(file);
-    co_return co_await file->writeAll(content);
+
+    Z_CO_EXPECT(co_await file->writeAll(content));
+    co_return co_await file->close();
 }
 
 asyncio::task::Task<void, std::error_code>
 asyncio::fs::write(std::filesystem::path path, const std::string content) {
     auto file = co_await open(std::move(path), O_WRONLY | O_CREAT | O_TRUNC);
     Z_CO_EXPECT(file);
-    co_return co_await file->writeAll(std::as_bytes(std::span{content}));
+
+    Z_CO_EXPECT(co_await file->writeAll(std::as_bytes(std::span{content})));
+    co_return co_await file->close();
 }
 
 asyncio::task::Task<std::filesystem::path, std::error_code> asyncio::fs::canonical(const std::filesystem::path path) {
