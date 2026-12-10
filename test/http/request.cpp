@@ -252,6 +252,18 @@ ASYNC_TEST_CASE("requests", "[http::request]") {
                 REQUIRE_THAT(rawRequest, Catch::Matchers::EndsWith("name=jack"));
             }
 
+            SECTION("form escape") {
+                auto response = co_await requests.post(
+                    url,
+                    std::map<std::string, std::string>{{"a&b=c", "x&admin=1 y+z%"}}
+                );
+                REQUIRE(response);
+                co_await asyncio::error::guard(response->readAll());
+
+                const auto rawRequest = co_await task;
+                REQUIRE_THAT(rawRequest, Catch::Matchers::EndsWith("a%26b%3Dc=x%26admin%3D1%20y%2Bz%25"));
+            }
+
             SECTION("multipart") {
                 co_await asyncio::error::guard(asyncio::fs::write(path, "hello world"));
 

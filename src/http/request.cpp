@@ -754,7 +754,9 @@ asyncio::http::Requests::request(
             connection.value()->easy.get(),
             CURLOPT_COPYPOSTFIELDS,
             to_string(fmt::join(
-                payload | std::views::transform([](const auto &it) { return it.first + "=" + it.second; }),
+                payload | std::views::transform([](const auto &it) {
+                    return urlEscape(it.first) + "=" + urlEscape(it.second);
+                }),
                 "&"
             )).c_str()
         );
