@@ -16,13 +16,9 @@
 
 std::expected<asyncio::net::IPv4Address, std::error_code>
 asyncio::net::IPv4Address::from(const std::string &ip, const std::uint16_t port) {
-    IPv4 ipv4{};
-
-    Z_EXPECT(uv::expected([&] {
-        return uv_inet_pton(AF_INET, ip.c_str(), ipv4.data());
-    }));
-
-    return IPv4Address{.ip = ipv4, .port = port};
+    const auto ipv4 = zero::os::net::parseIPv4(ip);
+    Z_EXPECT(ipv4);
+    return IPv4Address{.ip = *ipv4, .port = port};
 }
 
 asyncio::net::IPv6Address asyncio::net::IPv6Address::from(const IPv4Address &ipv4) {
@@ -39,23 +35,21 @@ asyncio::net::IPv6Address asyncio::net::IPv6Address::from(const IPv4Address &ipv
 
 std::expected<asyncio::net::IPv6Address, std::error_code>
 asyncio::net::IPv6Address::from(const std::string &ip, const std::uint16_t port) {
-    IPv6 ipv6{};
     const auto pos = ip.find_last_of('%');
 
-    Z_EXPECT(uv::expected([&] {
-        return uv_inet_pton(AF_INET6, ip.substr(0, pos).c_str(), ipv6.data());
-    }));
+    const auto ipv6 = zero::os::net::parseIPv6(ip.substr(0, pos));
+    Z_EXPECT(ipv6);
 
     if (pos == std::string::npos)
-        return IPv6Address{.ip = ipv6, .port = port};
+        return IPv6Address{.ip = *ipv6, .port = port};
 
-    return IPv6Address{.ip = ipv6, .port = port, .zone = ip.substr(pos + 1)};
+    return IPv6Address{.ip = *ipv6, .port = port, .zone = ip.substr(pos + 1)};
 }
 
 std::expected<asyncio::net::IPAddress, std::error_code>
 asyncio::net::ipAddressFrom(const std::string &ip, const std::uint16_t port) {
     if (auto result = IPv6Address::from(ip, port))
-        return result;
+        return *result;
 
     return IPv4Address::from(ip, port);
 }
