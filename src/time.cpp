@@ -1,6 +1,8 @@
 #include <asyncio/time.h>
 
 asyncio::task::Task<void, std::error_code> asyncio::sleep(const std::chrono::milliseconds ms) {
+    assert(ms >= std::chrono::milliseconds::zero());
+
     auto ptr = std::make_unique<uv_timer_t>();
 
     co_await error::guard(uv::expected([&] {
