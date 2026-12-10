@@ -329,6 +329,10 @@ std::expected<asyncio::Listener, std::error_code> asyncio::Listener::make(uv::Ha
 // ReSharper disable once CppMemberFunctionMayBeConst
 asyncio::task::Task<void, std::error_code> asyncio::Listener::accept(uv_stream_t *stream) {
     while (true) {
+        // The listening handle stops after an unrecoverable error, so it stays reported by every call.
+        if (mCore->ec)
+            co_return std::unexpected{*mCore->ec};
+
         const auto result = uv::expected([&] {
             return uv_accept(mCore->stream.raw(), stream);
         });
@@ -341,9 +345,6 @@ asyncio::task::Task<void, std::error_code> asyncio::Listener::accept(uv_stream_t
 
         mCore->event.reset();
         Z_CO_EXPECT(co_await mCore->event.wait());
-
-        if (mCore->ec)
-            co_return std::unexpected{*mCore->ec};
     }
 }
 
