@@ -73,31 +73,6 @@ namespace asyncio::http {
         std::optional<std::error_code> error;
     };
 
-    class Requests;
-
-    class Response final : public IReader {
-    public:
-        Response(Requests *requests, std::shared_ptr<Connection> connection);
-        Response(Response &&) = default;
-        Response &operator=(Response &&rhs) noexcept = default;
-        ~Response() override;
-
-        [[nodiscard]] long statusCode() const;
-        [[nodiscard]] std::optional<std::uint64_t> contentLength() const;
-        [[nodiscard]] std::optional<std::string> contentType() const;
-        [[nodiscard]] std::vector<std::string> cookies() const;
-        [[nodiscard]] std::optional<std::string> header(const std::string &name) const;
-
-        task::Task<std::string, std::error_code> string();
-        task::Task<void, std::error_code> output(std::filesystem::path path);
-
-        task::Task<std::size_t, std::error_code> read(std::span<std::byte> data) override;
-
-    private:
-        Requests *mRequests;
-        std::shared_ptr<Connection> mConnection;
-    };
-
     struct TLSConfig {
         bool insecure{false};
         std::optional<std::filesystem::path> ca;
@@ -117,27 +92,50 @@ namespace asyncio::http {
         std::list<std::function<std::expected<void, std::error_code>(Connection &)>> hooks;
     };
 
-    class Requests {
-        struct Core {
-            struct Context {
-                uv::Handle<uv_poll_t> poll;
-                Core *core{};
-                curl_socket_t socket{};
-            };
-
-            ~Core();
-
-            int running{};
-            Options options;
-            uv::Handle<uv_timer_t> timer;
-            CURLM *multi;
-
-            void recycle();
-            void updateTimer(long ms);
-            void updatePoll(curl_socket_t socket, int action, Context *context);
+    struct Core {
+        struct Context {
+            uv::Handle<uv_poll_t> poll;
+            Core *core{};
+            curl_socket_t socket{};
         };
 
-        explicit Requests(std::unique_ptr<Core> core);
+        ~Core();
+
+        int running{};
+        Options options;
+        uv::Handle<uv_timer_t> timer;
+        CURLM *multi;
+
+        void recycle();
+        void updateTimer(long ms);
+        void updatePoll(curl_socket_t socket, int action, Context *context);
+    };
+
+    class Response final : public IReader {
+    public:
+        Response(std::shared_ptr<Core> core, std::shared_ptr<Connection> connection);
+        Response(Response &&) = default;
+        Response &operator=(Response &&rhs) noexcept = default;
+        ~Response() override;
+
+        [[nodiscard]] long statusCode() const;
+        [[nodiscard]] std::optional<std::uint64_t> contentLength() const;
+        [[nodiscard]] std::optional<std::string> contentType() const;
+        [[nodiscard]] std::vector<std::string> cookies() const;
+        [[nodiscard]] std::optional<std::string> header(const std::string &name) const;
+
+        task::Task<std::string, std::error_code> string();
+        task::Task<void, std::error_code> output(std::filesystem::path path);
+
+        task::Task<std::size_t, std::error_code> read(std::span<std::byte> data) override;
+
+    private:
+        std::shared_ptr<Core> mCore;
+        std::shared_ptr<Connection> mConnection;
+    };
+
+    class Requests {
+        explicit Requests(std::shared_ptr<Core> core);
 
     public:
         static Requests make(Options options = {});
@@ -303,8 +301,7 @@ namespace asyncio::http {
         }
 
     private:
-        std::unique_ptr<Core> mCore;
-        friend class Response;
+        std::shared_ptr<Core> mCore;
     };
 }
 

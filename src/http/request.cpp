@@ -17,8 +17,158 @@ using namespace std::chrono_literals;
 constexpr auto DefaultConnectTimeout = 30s;
 constexpr auto DefaultTransferTimeout = 1h;
 
-asyncio::http::Response::Response(Requests *requests, std::shared_ptr<Connection> connection)
-    : mRequests{requests}, mConnection{std::move(connection)} {
+asyncio::http::Core::~Core() {
+    zero::error::guard(expected([this] {
+        return curl_multi_cleanup(multi);
+    }));
+}
+
+void asyncio::http::Core::recycle() { // NOLINT(*-make-member-function-const)
+    int n{};
+
+    while (const auto msg = curl_multi_info_read(multi, &n)) {
+        if (msg->msg != CURLMSG_DONE)
+            continue;
+
+        Connection *connection{};
+
+        zero::error::guard(expected([&] {
+            return curl_easy_getinfo(msg->easy_handle, CURLINFO_PRIVATE, &connection);
+        }));
+
+        connection->finished = true;
+
+        if (msg->data.result != CURLE_OK) {
+            connection->error = static_cast<CURLError>(msg->data.result);
+
+            if (!connection->transferring) {
+                connection->promise.reject(*connection->error);
+                continue;
+            }
+
+            auto &promise = connection->downstream.promise;
+
+            if (!promise)
+                continue;
+
+            std::exchange(promise, std::nullopt)->reject(*connection->error);
+            continue;
+        }
+
+        if (!connection->transferring) {
+            connection->promise.resolve();
+            continue;
+        }
+
+        auto &promise = connection->downstream.promise;
+
+        if (!promise)
+            continue;
+
+        std::exchange(promise, std::nullopt)->resolve(0);
+    }
+}
+
+void asyncio::http::Core::updateTimer(const long ms) {
+    if (ms == -1) {
+        zero::error::guard(uv::expected([&] {
+            return uv_timer_stop(timer.raw());
+        }));
+        return;
+    }
+
+    zero::error::guard(uv::expected([&] {
+        return uv_timer_start(
+            timer.raw(),
+            [](auto *handle) {
+                zero::error::guard(uv::expected([&] {
+                    return uv_timer_stop(handle);
+                }));
+
+                auto &core = *static_cast<Core *>(handle->data);
+
+                zero::error::guard(expected([&] {
+                    return curl_multi_socket_action(core.multi, CURL_SOCKET_TIMEOUT, 0, &core.running);
+                }));
+
+                core.recycle();
+            },
+            ms,
+            0
+        );
+    }));
+}
+
+void asyncio::http::Core::updatePoll(const curl_socket_t socket, const int action, Context *context) {
+    if (action == CURL_POLL_REMOVE) {
+        if (!context)
+            return;
+
+        zero::error::guard(uv::expected([&] {
+            return uv_poll_stop(context->poll.raw());
+        }));
+
+        delete context;
+
+        zero::error::guard(expected([&] {
+            return curl_multi_assign(multi, socket, nullptr);
+        }));
+
+        return;
+    }
+
+    if (!context) {
+        auto poll = std::make_unique<uv_poll_t>();
+
+        zero::error::guard(uv::expected([&] {
+            return uv_poll_init_socket(getEventLoop()->raw(), poll.get(), socket);
+        }));
+
+        context = new Context{
+            .poll = uv::Handle{std::move(poll)},
+            .core = this,
+            .socket = socket
+        };
+
+        context->poll->data = context;
+
+        zero::error::guard(expected([&] {
+            return curl_multi_assign(multi, socket, context);
+        }));
+    }
+
+    zero::error::guard(uv::expected([&] {
+        return uv_poll_start(
+            context->poll.raw(),
+            (action & CURL_POLL_IN ? UV_READABLE : 0) | (action & CURL_POLL_OUT ? UV_WRITABLE : 0),
+            [](auto *handle, const int status, const int events) {
+                const auto ctx = static_cast<const Context *>(handle->data);
+                const auto core = ctx->core;
+
+                /*
+                 * This function may execute the CURL_POLL_REMOVE action,
+                 * causing the Context to be deleted and no longer accessible,
+                 * so save the core pointer in advance.
+                 */
+                zero::error::guard(expected([&] {
+                    return curl_multi_socket_action(
+                        core->multi,
+                        ctx->socket,
+                        status < 0
+                            ? CURL_CSELECT_ERR
+                            : (events & UV_READABLE ? CURL_CSELECT_IN : 0) | (events & UV_WRITABLE ? CURL_CSELECT_OUT : 0),
+                        &core->running
+                    );
+                }));
+
+                core->recycle();
+            }
+        );
+    }));
+}
+
+asyncio::http::Response::Response(std::shared_ptr<Core> core, std::shared_ptr<Connection> connection)
+    : mCore{std::move(core)}, mConnection{std::move(connection)} {
 }
 
 asyncio::http::Response::~Response() {
@@ -26,7 +176,7 @@ asyncio::http::Response::~Response() {
         return;
 
     zero::error::guard(expected([this] {
-        return curl_multi_remove_handle(mRequests->mCore->multi, mConnection->easy.get());
+        return curl_multi_remove_handle(mCore->multi, mConnection->easy.get());
     }));
 }
 
@@ -147,158 +297,7 @@ asyncio::http::Response::read(const std::span<std::byte> data) {
     };
 }
 
-asyncio::http::Requests::Core::~Core() {
-    zero::error::guard(expected([this] {
-        return curl_multi_cleanup(multi);
-    }));
-}
-
-// ReSharper disable once CppMemberFunctionMayBeConst
-void asyncio::http::Requests::Core::recycle() {
-    int n{};
-
-    while (const auto msg = curl_multi_info_read(multi, &n)) {
-        if (msg->msg != CURLMSG_DONE)
-            continue;
-
-        Connection *connection{};
-
-        zero::error::guard(expected([&] {
-            return curl_easy_getinfo(msg->easy_handle, CURLINFO_PRIVATE, &connection);
-        }));
-
-        connection->finished = true;
-
-        if (msg->data.result != CURLE_OK) {
-            connection->error = static_cast<CURLError>(msg->data.result);
-
-            if (!connection->transferring) {
-                connection->promise.reject(*connection->error);
-                continue;
-            }
-
-            auto &promise = connection->downstream.promise;
-
-            if (!promise)
-                continue;
-
-            std::exchange(promise, std::nullopt)->reject(*connection->error);
-            continue;
-        }
-
-        if (!connection->transferring) {
-            connection->promise.resolve();
-            continue;
-        }
-
-        auto &promise = connection->downstream.promise;
-
-        if (!promise)
-            continue;
-
-        std::exchange(promise, std::nullopt)->resolve(0);
-    }
-}
-
-void asyncio::http::Requests::Core::updateTimer(const long ms) {
-    if (ms == -1) {
-        zero::error::guard(uv::expected([&] {
-            return uv_timer_stop(timer.raw());
-        }));
-        return;
-    }
-
-    zero::error::guard(uv::expected([&] {
-        return uv_timer_start(
-            timer.raw(),
-            [](auto *handle) {
-                zero::error::guard(uv::expected([&] {
-                    return uv_timer_stop(handle);
-                }));
-
-                auto &core = *static_cast<Core *>(handle->data);
-
-                zero::error::guard(expected([&] {
-                    return curl_multi_socket_action(core.multi, CURL_SOCKET_TIMEOUT, 0, &core.running);
-                }));
-
-                core.recycle();
-            },
-            ms,
-            0
-        );
-    }));
-}
-
-void asyncio::http::Requests::Core::updatePoll(const curl_socket_t socket, const int action, Context *context) {
-    if (action == CURL_POLL_REMOVE) {
-        if (!context)
-            return;
-
-        zero::error::guard(uv::expected([&] {
-            return uv_poll_stop(context->poll.raw());
-        }));
-
-        delete context;
-
-        zero::error::guard(expected([&] {
-            return curl_multi_assign(multi, socket, nullptr);
-        }));
-
-        return;
-    }
-
-    if (!context) {
-        auto poll = std::make_unique<uv_poll_t>();
-
-        zero::error::guard(uv::expected([&] {
-            return uv_poll_init_socket(getEventLoop()->raw(), poll.get(), socket);
-        }));
-
-        context = new Context{
-            .poll = uv::Handle{std::move(poll)},
-            .core = this,
-            .socket = socket
-        };
-
-        context->poll->data = context;
-
-        zero::error::guard(expected([&] {
-            return curl_multi_assign(multi, socket, context);
-        }));
-    }
-
-    zero::error::guard(uv::expected([&] {
-        return uv_poll_start(
-            context->poll.raw(),
-            (action & CURL_POLL_IN ? UV_READABLE : 0) | (action & CURL_POLL_OUT ? UV_WRITABLE : 0),
-            [](auto *handle, const int status, const int events) {
-                const auto ctx = static_cast<const Context *>(handle->data);
-                const auto core = ctx->core;
-
-                /*
-                 * This function may execute the CURL_POLL_REMOVE action,
-                 * causing the Context to be deleted and no longer accessible,
-                 * so save the core pointer in advance.
-                 */
-                zero::error::guard(expected([&] {
-                    return curl_multi_socket_action(
-                        core->multi,
-                        ctx->socket,
-                        status < 0
-                            ? CURL_CSELECT_ERR
-                            : (events & UV_READABLE ? CURL_CSELECT_IN : 0) | (events & UV_WRITABLE ? CURL_CSELECT_OUT : 0),
-                        &core->running
-                    );
-                }));
-
-                core->recycle();
-            }
-        );
-    }));
-}
-
-asyncio::http::Requests::Requests(std::unique_ptr<Core> core) : mCore{std::move(core)} {
+asyncio::http::Requests::Requests(std::shared_ptr<Core> core) : mCore{std::move(core)} {
 }
 
 asyncio::http::Requests asyncio::http::Requests::make(Options options) {
@@ -328,7 +327,7 @@ asyncio::http::Requests asyncio::http::Requests::make(Options options) {
         return uv_timer_init(getEventLoop()->raw(), timer.get());
     }));
 
-    auto core = std::make_unique<Core>(
+    auto core = std::make_shared<Core>(
         0,
         std::move(options),
         uv::Handle{std::move(timer)},
@@ -687,6 +686,7 @@ asyncio::http::Requests::prepare(std::string method, const URL &url, const std::
     return connection;
 }
 
+// ReSharper disable once CppMemberFunctionMayBeConst
 asyncio::task::Task<asyncio::http::Response, std::error_code>
 asyncio::http::Requests::perform(std::shared_ptr<Connection> connection) {
     const auto easy = connection->easy.get();
@@ -715,7 +715,7 @@ asyncio::http::Requests::perform(std::shared_ptr<Connection> connection) {
         }
     });
 
-    co_return Response{this, std::move(connection)};
+    co_return Response{mCore, std::move(connection)};
 }
 
 asyncio::http::Options &asyncio::http::Requests::options() {
