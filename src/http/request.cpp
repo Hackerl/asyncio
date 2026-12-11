@@ -42,7 +42,9 @@ void asyncio::http::Core::recycle() { // NOLINT(*-make-member-function-const)
             connection->error = static_cast<CURLError>(msg->data.result);
 
             if (!connection->transferring) {
-                connection->promise.reject(*connection->error);
+                if (!connection->promise.isFulfilled())
+                    connection->promise.reject(*connection->error);
+
                 continue;
             }
 
@@ -56,7 +58,9 @@ void asyncio::http::Core::recycle() { // NOLINT(*-make-member-function-const)
         }
 
         if (!connection->transferring) {
-            connection->promise.resolve();
+            if (!connection->promise.isFulfilled())
+                connection->promise.resolve();
+
             continue;
         }
 
@@ -449,7 +453,9 @@ std::size_t asyncio::http::Requests::onWrite(
 
     if (!connection->transferring) {
         connection->transferring = true;
-        connection->promise.resolve();
+
+        if (!connection->promise.isFulfilled())
+            connection->promise.resolve();
     }
 
     if (total == 0)
