@@ -377,7 +377,18 @@ std::size_t asyncio::http::Requests::onRead(char *buffer, const std::size_t size
     const auto total = size * n;
     const auto connection = static_cast<Connection *>(userdata);
 
-    auto &[data, reader, task, future, aborted] = connection->upstream;
+    auto &[data, offset, reader, task, future, aborted] = connection->upstream;
+
+    // Bytes already read from the reader but not yet handed to curl. The buffer size can change between calls,
+    // e.g. after a pause with a send speed limit, so it may take more than one call to deliver them.
+    const auto deliver = [&] {
+        const auto length = std::min(data.size() - offset, total);
+
+        std::memcpy(buffer, data.data() + offset, length);
+        offset += length;
+
+        return length;
+    };
 
     if (task) {
         assert(task->done());
@@ -390,12 +401,18 @@ std::size_t asyncio::http::Requests::onRead(char *buffer, const std::size_t size
         if (!result)
             return CURL_READFUNC_ABORT;
 
-        assert(*result <= total);
-        std::memcpy(buffer, data.data(), *result);
-        return *result;
+        data.resize(*result);
+        offset = 0;
+
+        return deliver();
     }
 
+    if (offset < data.size())
+        return deliver();
+
     data.resize(total);
+    offset = 0;
+
     task = reader->read(data);
 
     if (!task->done()) {
@@ -418,8 +435,8 @@ std::size_t asyncio::http::Requests::onRead(char *buffer, const std::size_t size
     if (!result)
         return CURL_READFUNC_ABORT;
 
-    std::memcpy(buffer, data.data(), *result);
-    return *result;
+    data.resize(*result);
+    return deliver();
 }
 
 std::size_t asyncio::http::Requests::onWrite(

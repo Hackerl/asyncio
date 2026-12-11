@@ -45,6 +45,7 @@ namespace asyncio::http {
     struct Connection {
         struct UpstreamContext {
             std::vector<std::byte> data;
+            std::size_t offset{0};
             std::shared_ptr<IReader> reader;
             std::optional<task::Task<std::size_t, std::error_code>> task;
             std::optional<Future<std::size_t, std::error_code>> future;
@@ -248,7 +249,7 @@ namespace asyncio::http {
                 }
             }
 
-            auto &[data, reader, task, future, aborted] = connection.value()->upstream;
+            auto &[data, offset, reader, task, future, aborted] = connection.value()->upstream;
 
             if constexpr (std::is_convertible_v<std::remove_cvref_t<T>, std::shared_ptr<IReader>>) {
                 reader = std::move(payload);
