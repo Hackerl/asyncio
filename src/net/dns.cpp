@@ -4,6 +4,36 @@
 #ifdef ASYNCIO_ENABLE_C_ARES
 #include <ares.h>
 
+namespace {
+    // The `AI_*` flags of the C library and the `ARES_AI_*` flags of c-ares have different values.
+    constexpr int toARESFlags(const int flags) {
+        int result{};
+
+        if (flags & AI_PASSIVE)
+            result |= ARES_AI_PASSIVE;
+
+        if (flags & AI_CANONNAME)
+            result |= ARES_AI_CANONNAME;
+
+        if (flags & AI_NUMERICHOST)
+            result |= ARES_AI_NUMERICHOST;
+
+        if (flags & AI_NUMERICSERV)
+            result |= ARES_AI_NUMERICSERV;
+
+        if (flags & AI_V4MAPPED)
+            result |= ARES_AI_V4MAPPED;
+
+        if (flags & AI_ALL)
+            result |= ARES_AI_ALL;
+
+        if (flags & AI_ADDRCONFIG)
+            result |= ARES_AI_ADDRCONFIG;
+
+        return result;
+    }
+}
+
 namespace asyncio::net::dns {
     Z_DEFINE_ERROR_TRANSFORMER_EX(
         ARESError,
@@ -267,7 +297,7 @@ asyncio::net::dns::Resolver::getAddressInfo(
 
     const auto aresHints = hints.transform([](const auto &value) {
         return ares_addrinfo_hints{
-            .ai_flags = value.ai_flags,
+            .ai_flags = toARESFlags(value.ai_flags),
             .ai_family = value.ai_family,
             .ai_socktype = value.ai_socktype,
             .ai_protocol = value.ai_protocol
