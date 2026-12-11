@@ -97,6 +97,10 @@ namespace asyncio::fs {
     task::Task<std::filesystem::space_info, std::error_code> space(std::filesystem::path path);
     task::Task<std::filesystem::file_status, std::error_code> status(std::filesystem::path path);
     task::Task<std::filesystem::file_status, std::error_code> symlinkStatus(std::filesystem::path path);
+
+    // An invalid temporary directory (e.g. `TMPDIR` pointing to a missing path) is treated as an extreme error and
+    // terminates the process: the exception is thrown on the worker thread, and a `Task<T, E>` cannot propagate
+    // exceptions, so it cannot be caught. Only cancellation is returned as an error.
     task::Task<std::filesystem::path, std::error_code> temporaryDirectory();
 
     task::Task<bool, std::error_code> isBlockFile(std::filesystem::path path);
