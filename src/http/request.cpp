@@ -632,7 +632,7 @@ asyncio::http::Requests::prepare(std::string method, const URL &url, const std::
 
     if (ca) {
         zero::error::guard(expected([&] {
-            return curl_easy_setopt(easy, CURLOPT_CAINFO, ca->c_str());
+            return curl_easy_setopt(easy, CURLOPT_CAINFO, zero::filesystem::stringify(*ca).c_str());
         }));
     }
     else {
@@ -657,13 +657,13 @@ asyncio::http::Requests::prepare(std::string method, const URL &url, const std::
 
     if (cert) {
         zero::error::guard(expected([&] {
-            return curl_easy_setopt(easy, CURLOPT_SSLCERT, cert->c_str());
+            return curl_easy_setopt(easy, CURLOPT_SSLCERT, zero::filesystem::stringify(*cert).c_str());
         }));
     }
 
     if (privateKey) {
         zero::error::guard(expected([&] {
-            return curl_easy_setopt(easy, CURLOPT_SSLKEY, privateKey->c_str());
+            return curl_easy_setopt(easy, CURLOPT_SSLKEY, zero::filesystem::stringify(*privateKey).c_str());
         }));
     }
 
