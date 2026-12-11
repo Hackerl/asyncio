@@ -44,6 +44,8 @@ public:
 
 Used to close the underlying resource.
 
+`close()` must not be called while another operation on the same object is still pending, for example a `read()` on a stream or an `accept()` on a listener. Cancel that operation and wait for it to finish first, the same way two `read()` calls must not run concurrently on one stream.
+
 ### Interface `IHalfCloseable`
 
 ```c++
