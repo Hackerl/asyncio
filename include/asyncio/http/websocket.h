@@ -110,6 +110,8 @@ namespace asyncio::http::ws {
     public:
         [[nodiscard]] Opcode opcode() const;
         [[nodiscard]] bool rsv1() const;
+        [[nodiscard]] bool rsv2() const;
+        [[nodiscard]] bool rsv3() const;
         [[nodiscard]] bool final() const;
         [[nodiscard]] std::size_t length() const;
         [[nodiscard]] bool mask() const;
@@ -218,7 +220,8 @@ namespace asyncio::http::ws {
             ConnectionClosed, "Connection closed",
             UnexpectedCompressedMessage, "Unexpected compressed message",
             MessageTooBig, "Message too big",
-            InvalidFrame, "Invalid frame"
+            InvalidFrame, "Invalid frame",
+            InvalidUTF8, "Invalid UTF-8 in text message"
         )
 
         // `maxMessageSize` limits the size of a received message, counted after reassembly of fragments and

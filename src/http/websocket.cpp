@@ -28,6 +28,8 @@ constexpr auto MaxTwoBytePayloadLength = std::numeric_limits<std::uint16_t>::max
 
 constexpr auto OpcodeMask = std::byte{0x0f};
 constexpr auto RSV1Bit = std::byte{0x40};
+constexpr auto RSV2Bit = std::byte{0x20};
+constexpr auto RSV3Bit = std::byte{0x10};
 constexpr auto FinalBit = std::byte{0x80};
 constexpr auto LengthMask = std::byte{0x7f};
 constexpr auto MaskBit = std::byte{0x80};
@@ -53,6 +55,68 @@ namespace {
 
     constexpr bool isControlOpcode(const asyncio::http::ws::Opcode opcode) {
         return std::to_underlying(opcode) & 0x8;
+    }
+
+    // RFC 6455 7.4: 1004, 1005, 1006 and 1015 are reserved and must not appear on the wire.
+    constexpr bool isValidCloseCode(const std::uint16_t code) {
+        return (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) || (code >= 3000 && code <= 4999);
+    }
+
+    // Strict UTF-8 validation (RFC 3629): rejects overlong encodings, surrogates and code points above U+10FFFF.
+    bool isValidUTF8(const std::span<const std::byte> data) {
+        std::size_t i{0};
+
+        while (i < data.size()) {
+            const auto lead = std::to_integer<std::uint8_t>(data[i]);
+
+            std::size_t extra;
+            std::uint8_t low{0x80};
+            std::uint8_t high{0xbf};
+
+            if (lead <= 0x7f) {
+                ++i;
+                continue;
+            }
+
+            if (lead >= 0xc2 && lead <= 0xdf) {
+                extra = 1;
+            }
+            else if (lead >= 0xe0 && lead <= 0xef) {
+                extra = 2;
+
+                if (lead == 0xe0)
+                    low = 0xa0;
+                else if (lead == 0xed)
+                    high = 0x9f;
+            }
+            else if (lead >= 0xf0 && lead <= 0xf4) {
+                extra = 3;
+
+                if (lead == 0xf0)
+                    low = 0x90;
+                else if (lead == 0xf4)
+                    high = 0x8f;
+            }
+            else {
+                return false;
+            }
+
+            if (i + extra >= data.size())
+                return false;
+
+            // Only the first continuation byte has a restricted range; the rest are 0x80-0xbf.
+            for (std::size_t j{1}; j <= extra; ++j) {
+                if (const auto byte = std::to_integer<std::uint8_t>(data[i + j]); byte < low || byte > high)
+                    return false;
+
+                low = 0x80;
+                high = 0xbf;
+            }
+
+            i += extra + 1;
+        }
+
+        return true;
     }
 
     std::expected<void, std::error_code>
@@ -122,6 +186,14 @@ asyncio::http::ws::Opcode asyncio::http::ws::Header::opcode() const {
 
 bool asyncio::http::ws::Header::rsv1() const {
     return std::to_integer<int>(mBytes[0] & RSV1Bit);
+}
+
+bool asyncio::http::ws::Header::rsv2() const {
+    return std::to_integer<int>(mBytes[0] & RSV2Bit);
+}
+
+bool asyncio::http::ws::Header::rsv3() const {
+    return std::to_integer<int>(mBytes[0] & RSV3Bit);
 }
 
 bool asyncio::http::ws::Header::final() const {
@@ -476,6 +548,10 @@ asyncio::http::ws::WebSocket::readFrame(const std::size_t limit) {
     if (header.mask())
         co_return std::unexpected{Error::UnsupportedMaskedFrame};
 
+    // RFC 6455 5.2: RSV2 and RSV3 must be 0 because no extension defining their meaning is ever negotiated.
+    if (header.rsv2() || header.rsv3())
+        co_return std::unexpected{Error::InvalidFrame};
+
     // RFC 6455 5.5: control frames must not be fragmented, must not be compressed and carry at most 125 bytes.
     const auto control = isControlOpcode(header.opcode());
 
@@ -643,6 +719,9 @@ asyncio::http::ws::WebSocket::readMessage() {
         Z_CO_EXPECT(message);
 
         if (const auto opcode = message->opcode; opcode == Opcode::Text) {
+            if (!isValidUTF8(message->data))
+                co_return std::unexpected{Error::InvalidUTF8};
+
             co_return Message{
                 .opcode = message->opcode,
                 .data = std::string{reinterpret_cast<const char *>(message->data.data()), message->data.size()}
@@ -655,6 +734,24 @@ asyncio::http::ws::WebSocket::readMessage() {
             Z_CO_EXPECT(co_await writeInternalMessage({.opcode = Opcode::Pong, .data = std::move(message->data)}));
         }
         else if (opcode == Opcode::Close) {
+            // Validate before touching `mState`, so the caller can still answer the rejected frame with `shutdown`.
+            auto code{CloseCode::NormalClosure};
+
+            if (message->data.size() == 1)
+                co_return std::unexpected{Error::InvalidFrame};
+
+            if (message->data.size() >= 2) {
+                const auto value = ntohs(*reinterpret_cast<const std::uint16_t *>(message->data.data()));
+
+                if (!isValidCloseCode(value))
+                    co_return std::unexpected{Error::InvalidFrame};
+
+                if (!isValidUTF8(std::span{message->data}.subspan(2)))
+                    co_return std::unexpected{Error::InvalidUTF8};
+
+                code = static_cast<CloseCode>(value);
+            }
+
             if (mState == State::Connected)
                 mState = State::PeerClosing;
             else if (mState == State::Closing)
@@ -664,15 +761,10 @@ asyncio::http::ws::WebSocket::readMessage() {
                     fmt::format("Unexpected WebSocket state: {}", std::to_underlying(mState))
                 );
 
-            if (message->data.size() < 2)
-                co_return std::expected<Message, CloseCode>{std::unexpect, CloseCode::NormalClosure};
-
-            co_return std::expected<Message, CloseCode>{
-                std::unexpect,
-                static_cast<CloseCode>(ntohs(*reinterpret_cast<const std::uint16_t *>(message->data.data())))
-            };
+            co_return std::expected<Message, CloseCode>{std::unexpect, code};
         }
-        else {
+        // RFC 6455 5.5.3: an unsolicited Pong is not an error and must be ignored.
+        else if (opcode != Opcode::Pong) {
             co_return std::unexpected{Error::UnsupportedOpcode};
         }
     }
