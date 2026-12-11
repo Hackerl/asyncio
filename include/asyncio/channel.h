@@ -276,7 +276,9 @@ namespace asyncio {
 
                 if (const auto result = co_await task::Cancellable{
                     .awaitable = promise->getFuture(),
-                    .cancel = [=]() -> std::expected<void, std::error_code> {
+                    .cancel = [=, &mutex = mCore->mutex]() -> std::expected<void, std::error_code> {
+                        const std::lock_guard guard{mutex};
+
                         if (promise->isFulfilled())
                             return std::unexpected{task::Error::CancellationTooLate};
 
@@ -325,7 +327,9 @@ namespace asyncio {
 
                 if (const auto result = co_await task::Cancellable{
                     .awaitable = promise->getFuture(),
-                    .cancel = [=]() -> std::expected<void, std::error_code> {
+                    .cancel = [=, &mutex = mCore->mutex]() -> std::expected<void, std::error_code> {
+                        const std::lock_guard guard{mutex};
+
                         if (promise->isFulfilled())
                             return std::unexpected{task::Error::CancellationTooLate};
 
@@ -516,7 +520,9 @@ namespace asyncio {
 
                 if (const auto result = co_await task::Cancellable{
                     .awaitable = promise->getFuture(),
-                    .cancel = [=]() -> std::expected<void, std::error_code> {
+                    .cancel = [=, &mutex = mCore->mutex]() -> std::expected<void, std::error_code> {
+                        const std::lock_guard guard{mutex};
+
                         if (promise->isFulfilled())
                             return std::unexpected{task::Error::CancellationTooLate};
 
