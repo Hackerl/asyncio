@@ -39,6 +39,14 @@ namespace asyncio::fs {
     task::Task<std::filesystem::path, std::error_code> canonical(std::filesystem::path path);
     task::Task<std::filesystem::path, std::error_code> weaklyCanonical(std::filesystem::path path);
 
+    task::Task<std::filesystem::path, std::error_code> relative(std::filesystem::path path);
+    task::Task<std::filesystem::path, std::error_code> relative(std::filesystem::path path, std::filesystem::path base);
+
+    task::Task<std::filesystem::path, std::error_code> proximate(std::filesystem::path path);
+
+    task::Task<std::filesystem::path, std::error_code>
+    proximate(std::filesystem::path path, std::filesystem::path base);
+
     task::Task<void, std::error_code> copy(std::filesystem::path from, std::filesystem::path to);
 
     task::Task<void, std::error_code>
