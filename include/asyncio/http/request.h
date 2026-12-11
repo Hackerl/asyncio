@@ -49,11 +49,11 @@ namespace asyncio::http {
             std::shared_ptr<IReader> reader;
             std::optional<task::Task<std::size_t, std::error_code>> task;
             std::optional<Future<std::size_t, std::error_code>> future;
-            bool aborted{};
+            bool aborted{false};
         };
 
         struct DownstreamContext {
-            std::size_t skip{};
+            std::size_t skip{0};
             std::span<std::byte> data;
             std::optional<Promise<std::size_t, std::error_code>> promise;
         };
@@ -64,8 +64,8 @@ namespace asyncio::http {
         }
 
         std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> easy;
-        bool finished{};
-        bool transferring{};
+        bool finished{false};
+        bool transferring{false};
         Promise<void, std::error_code> promise;
         UpstreamContext upstream;
         DownstreamContext downstream;
@@ -99,7 +99,7 @@ namespace asyncio::http {
     };
 
     struct TLSConfig {
-        bool insecure{};
+        bool insecure{false};
         std::optional<std::filesystem::path> ca;
         std::optional<std::filesystem::path> cert;
         std::optional<std::filesystem::path> privateKey;
