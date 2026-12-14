@@ -17,7 +17,7 @@ asyncio::EventLoop::~EventLoop() {
         callback();
 
     while (true) {
-        if (uv_run(mLoop.get(), UV_RUN_NOWAIT) == 0)
+        if (uv_run(mLoop.get(), UV_RUN_DEFAULT) == 0)
             break;
     }
 }
