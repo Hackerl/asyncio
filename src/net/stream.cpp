@@ -666,8 +666,7 @@ std::expected<asyncio::net::UnixStream::Credential, std::error_code> asyncio::ne
         return getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &length);
     }));
 
-    if (length != sizeof(pid))
-        return std::unexpected{std::error_code{errno, std::system_category()}};
+    assert(length == sizeof(pid));
 
     credential.pid = pid;
     return credential;
