@@ -82,6 +82,12 @@ namespace asyncio::net::tls {
 #endif
 
     public:
+        Z_DEFINE_ERROR_CODE_INNER_EX(
+            Error,
+            "asyncio::net::tls::Config",
+            MissingClientCA, "Client verification requires root CAs", std::errc::invalid_argument
+        )
+
         template<zero::meta::Mutable Self>
         Self &&minVersion(this Self &&self, const Version version) {
             self.mMinVersion = version;
@@ -120,6 +126,13 @@ namespace asyncio::net::tls {
             zero::error::guard(expected([&] {
                 return SSL_CTX_set_max_proto_version(context.get(), std::to_underlying(self.mMaxVersion));
             }));
+
+            // The public CAs are only a sensible default for a client verifying a server. A server that verifies its
+            // clients must be told which CAs to trust, otherwise any certificate from a public CA would be accepted.
+            if constexpr (std::is_same_v<Self, ServerConfig>) {
+                if (!self.mInsecure && self.mRootCAs.empty())
+                    return std::unexpected{make_error_code(Error::MissingClientCA)};
+            }
 
             if (self.mRootCAs.empty()) {
 #ifdef ASYNCIO_EMBED_CA_CERT
@@ -503,6 +516,10 @@ namespace asyncio::net::tls {
     }
 }
 
-Z_DECLARE_ERROR_CODES(asyncio::net::tls::OpenSSLError, asyncio::net::tls::TLSError)
+Z_DECLARE_ERROR_CODES(
+    asyncio::net::tls::OpenSSLError,
+    asyncio::net::tls::Config::Error,
+    asyncio::net::tls::TLSError
+)
 
 #endif //ASYNCIO_TLS_H
