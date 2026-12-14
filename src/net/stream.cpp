@@ -644,8 +644,7 @@ std::expected<asyncio::net::UnixStream::Credential, std::error_code> asyncio::ne
         return getsockopt(mPipe.fd(), SOL_SOCKET, SO_PEERCRED, &cred, &length);
     }));
 
-    if (length != sizeof(cred))
-        return std::unexpected{std::error_code{errno, std::system_category()}};
+    assert(length == sizeof(cred));
 
     return Credential{
         .uid = cred.uid,
