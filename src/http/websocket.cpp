@@ -411,12 +411,21 @@ asyncio::http::ws::WebSocket::connect(
     if (!host || !port)
         co_return std::unexpected{Error::InvalidURL};
 
+    // `host` is in URI syntax, so an IPv6 literal keeps its brackets. That is what the `Host` and `Origin` headers
+    // need, but connecting and verifying the certificate need the bare address.
+    std::string address;
+
+    if (host->size() > 2 && host->front() == '[' && host->back() == ']')
+        address = host->substr(1, host->size() - 2);
+    else
+        address = *host;
+
     std::shared_ptr<IReader> reader;
     std::shared_ptr<IWriter> writer;
     std::shared_ptr<ICloseable> closeable;
 
     if (scheme == WebSocketScheme) {
-        auto stream = co_await net::TCPStream::connect(*host, *port)
+        auto stream = co_await net::TCPStream::connect(address, *port)
             .transform([](net::TCPStream &&value) {
                 return std::make_shared<net::TCPStream>(std::move(value));
             });
@@ -427,7 +436,7 @@ asyncio::http::ws::WebSocket::connect(
         closeable = *std::move(stream);
     }
     else if (scheme == WebSocketSecureScheme) {
-        auto stream = co_await net::TCPStream::connect(*host, *port);
+        auto stream = co_await net::TCPStream::connect(address, *port);
         Z_CO_EXPECT(stream);
         Z_CO_EXPECT(stream->keepalive(DefaultTCPKeepaliveOptions));
 
@@ -437,7 +446,7 @@ asyncio::http::ws::WebSocket::connect(
             context = *std::move(ctx);
         }
 
-        auto tls = co_await net::tls::connect(*std::move(stream), *std::move(context), *host)
+        auto tls = co_await net::tls::connect(*std::move(stream), *std::move(context), address)
             .transform([](net::tls::TLS<net::TCPStream> &&value) {
                 return std::make_shared<net::tls::TLS<net::TCPStream>>(std::move(value));
             });
