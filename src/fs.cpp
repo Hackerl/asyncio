@@ -52,7 +52,9 @@ asyncio::task::Task<std::size_t, std::error_code> asyncio::fs::File::read(const 
         uv_buf_t buffer;
 
         buffer.base = reinterpret_cast<char *>(data.data());
-        buffer.len = static_cast<decltype(uv_buf_t::len)>(data.size());
+        buffer.len = static_cast<decltype(uv_buf_t::len)>(
+            std::min<std::size_t>(data.size(), std::numeric_limits<decltype(uv_buf_t::len)>::max())
+        );
 
         return uv_fs_read(
             getEventLoop()->raw(),
@@ -95,7 +97,9 @@ asyncio::task::Task<std::size_t, std::error_code> asyncio::fs::File::write(const
         uv_buf_t buffer;
 
         buffer.base = reinterpret_cast<char *>(const_cast<std::byte *>(data.data()));
-        buffer.len = static_cast<decltype(uv_buf_t::len)>(data.size());
+        buffer.len = static_cast<decltype(uv_buf_t::len)>(
+            std::min<std::size_t>(data.size(), std::numeric_limits<decltype(uv_buf_t::len)>::max())
+        );
 
         return uv_fs_write(
             getEventLoop()->raw(),

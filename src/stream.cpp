@@ -154,7 +154,9 @@ asyncio::task::Task<std::size_t, std::error_code> asyncio::Stream::read(const st
             [](auto *handle, const size_t, uv_buf_t *buf) {
                 const auto span = static_cast<const Context *>(handle->data)->data;
                 buf->base = reinterpret_cast<char *>(span.data());
-                buf->len = static_cast<decltype(uv_buf_t::len)>(span.size());
+                buf->len = static_cast<decltype(uv_buf_t::len)>(
+                    std::min<std::size_t>(span.size(), std::numeric_limits<decltype(uv_buf_t::len)>::max())
+                );
             },
             [](auto *handle, const ssize_t n, const uv_buf_t *) {
                 // libuv reports 0 when the stream was readable but no data was available (EAGAIN), EOF is UV_EOF.
@@ -207,7 +209,9 @@ asyncio::Stream::write(const std::span<const std::byte> data) {
         uv_buf_t buffer;
 
         buffer.base = reinterpret_cast<char *>(const_cast<std::byte *>(data.data()));
-        buffer.len = static_cast<decltype(uv_buf_t::len)>(data.size());
+        buffer.len = static_cast<decltype(uv_buf_t::len)>(
+            std::min<std::size_t>(data.size(), std::numeric_limits<decltype(uv_buf_t::len)>::max())
+        );
 
         return uv_write(
             &request,
@@ -295,7 +299,9 @@ std::expected<std::size_t, std::error_code> asyncio::Stream::tryWrite(const std:
         uv_buf_t buffer;
 
         buffer.base = reinterpret_cast<char *>(const_cast<std::byte *>(data.data()));
-        buffer.len = static_cast<decltype(uv_buf_t::len)>(data.size());
+        buffer.len = static_cast<decltype(uv_buf_t::len)>(
+            std::min<std::size_t>(data.size(), std::numeric_limits<decltype(uv_buf_t::len)>::max())
+        );
 
         return uv_try_write(mStream.raw(), &buffer, 1);
     });

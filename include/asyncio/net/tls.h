@@ -378,7 +378,11 @@ namespace asyncio::net::tls {
         task::Task<std::size_t, std::error_code> read(const std::span<std::byte> data) override {
             while (true) {
                 ERR_clear_error();
-                const auto result = SSL_read(mSSL.get(), data.data(), static_cast<int>(data.size()));
+                const auto result = SSL_read(
+                    mSSL.get(),
+                    data.data(),
+                    static_cast<int>(std::min<std::size_t>(data.size(), std::numeric_limits<int>::max()))
+                );
 
                 if (result > 0) {
                     Z_CO_EXPECT(co_await transferOut());
@@ -410,7 +414,11 @@ namespace asyncio::net::tls {
         task::Task<std::size_t, std::error_code> write(const std::span<const std::byte> data) override {
             while (true) {
                 ERR_clear_error();
-                const auto result = SSL_write(mSSL.get(), data.data(), static_cast<int>(data.size()));
+                const auto result = SSL_write(
+                    mSSL.get(),
+                    data.data(),
+                    static_cast<int>(std::min<std::size_t>(data.size(), std::numeric_limits<int>::max()))
+                );
 
                 if (result > 0) {
                     Z_CO_EXPECT(co_await transferOut());
