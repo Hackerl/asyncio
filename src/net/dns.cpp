@@ -293,7 +293,7 @@ asyncio::net::dns::Resolver::getAddressInfo(
     const std::optional<std::string> service,
     const std::optional<addrinfo> hints
 ) {
-    Promise<std::vector<Address>, ARESError> promise;
+    Promise<std::vector<Address>, std::error_code> promise;
 
     const auto aresHints = hints.transform([](const auto &value) {
         return ares_addrinfo_hints{
@@ -310,7 +310,7 @@ asyncio::net::dns::Resolver::getAddressInfo(
         service ? service->c_str() : nullptr,
         aresHints ? &*aresHints : nullptr,
         [](void *arg, const int status, int, ares_addrinfo *result) {
-            const auto p = static_cast<Promise<std::vector<Address>, ARESError> *>(arg);
+            const auto p = static_cast<Promise<std::vector<Address>, std::error_code> *>(arg);
 
             if (status != ARES_SUCCESS) {
                 p->reject(static_cast<ARESError>(status));
@@ -319,14 +319,24 @@ asyncio::net::dns::Resolver::getAddressInfo(
 
             Z_DEFER(ares_freeaddrinfo(result));
             std::vector<Address> addresses;
+            std::error_code error;
 
             for (const auto *ptr = result->nodes; ptr; ptr = ptr->ai_next) {
                 auto address = addressFrom(ptr->ai_addr, ptr->ai_addrlen);
 
-                if (!address)
+                if (!address) {
+                    error = address.error();
                     continue;
+                }
 
                 addresses.push_back(*std::move(address));
+            }
+
+            // The lookup succeeded, but no entry could be converted: report why instead of an empty list.
+            if (addresses.empty()) {
+                assert(error);
+                p->reject(error);
+                return;
             }
 
             std::ranges::sort(addresses);
@@ -423,7 +433,7 @@ asyncio::net::dns::getAddressInfo(
 #ifdef ASYNCIO_ENABLE_C_ARES
     co_return co_await Resolver::current().getAddressInfo(std::move(node), std::move(service), hints);
 #else
-    Promise<std::vector<Address>, uv::Error> promise;
+    Promise<std::vector<Address>, std::error_code> promise;
     uv_getaddrinfo_t request{.data = &promise};
 
     Z_CO_EXPECT(uv::expected([&] {
@@ -431,7 +441,7 @@ asyncio::net::dns::getAddressInfo(
             getEventLoop()->raw(),
             &request,
             [](auto *req, const int status, addrinfo *result) {
-                const auto p = static_cast<Promise<std::vector<Address>, uv::Error> *>(req->data);
+                const auto p = static_cast<Promise<std::vector<Address>, std::error_code> *>(req->data);
 
                 if (status < 0) {
                     p->reject(static_cast<uv::Error>(status));
@@ -440,14 +450,24 @@ asyncio::net::dns::getAddressInfo(
 
                 Z_DEFER(uv_freeaddrinfo(result));
                 std::vector<Address> addresses;
+                std::error_code error;
 
                 for (const auto *ptr = result; ptr; ptr = ptr->ai_next) {
                     auto address = addressFrom(ptr->ai_addr, static_cast<socklen_t>(ptr->ai_addrlen));
 
-                    if (!address)
+                    if (!address) {
+                        error = address.error();
                         continue;
+                    }
 
                     addresses.push_back(*std::move(address));
+                }
+
+                // The lookup succeeded, but no entry could be converted: report why instead of an empty list.
+                if (addresses.empty()) {
+                    assert(error);
+                    p->reject(error);
+                    return;
                 }
 
                 std::ranges::sort(addresses);
