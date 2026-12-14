@@ -181,6 +181,7 @@ asyncio::net::tls::ServerConfig::ServerConfig() : Config{} {
 
 Z_DEFINE_ERROR_CATEGORY_INSTANCES(
     asyncio::net::tls::OpenSSLError,
+    asyncio::net::tls::SSLError,
     asyncio::net::tls::Config::Error,
     asyncio::net::tls::TLSError
 )

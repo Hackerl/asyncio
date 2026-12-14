@@ -22,6 +22,55 @@ namespace asyncio::net::tls {
         })
     )
 
+    // The result codes of `SSL_get_error` (`SSL_ERROR_*`). Unlike `OpenSSLError`, these are not error queue codes,
+    // and OpenSSL has no function that describes them.
+    Z_DEFINE_ERROR_TRANSFORMER(
+        SSLError,
+        "asyncio::net::tls::openssl::ssl",
+        [](const int value) {
+            switch (value) {
+            case SSL_ERROR_SSL:
+                return "SSL library error";
+
+            case SSL_ERROR_WANT_READ:
+                return "Operation needs more data to read";
+
+            case SSL_ERROR_WANT_WRITE:
+                return "Operation needs to write data";
+
+            case SSL_ERROR_WANT_X509_LOOKUP:
+                return "Operation needs the certificate callback to be called again";
+
+            case SSL_ERROR_SYSCALL:
+                return "System call error";
+
+            case SSL_ERROR_ZERO_RETURN:
+                return "Connection closed by peer";
+
+            case SSL_ERROR_WANT_CONNECT:
+                return "Operation needs the underlying connect to complete";
+
+            case SSL_ERROR_WANT_ACCEPT:
+                return "Operation needs the underlying accept to complete";
+
+            case SSL_ERROR_WANT_ASYNC:
+                return "Operation needs an asynchronous engine operation to complete";
+
+            case SSL_ERROR_WANT_ASYNC_JOB:
+                return "No asynchronous job is available";
+
+            case SSL_ERROR_WANT_CLIENT_HELLO_CB:
+                return "Operation needs the client hello callback to be called again";
+
+            case SSL_ERROR_WANT_RETRY_VERIFY:
+                return "Operation needs the certificate verification callback to be called again";
+
+            default:
+                return "Unknown SSL error";
+            }
+        }
+    )
+
     std::error_code openSSLError();
 
 #ifdef __linux__
@@ -230,6 +279,10 @@ namespace asyncio::net::tls {
         UnexpectedEOF, "Unexpected end of file", IOError::UnexpectedEOF
     )
 
+    // Once handshake, read, write, shutdown or close fails or is cancelled, the TLS state can no longer be trusted:
+    // ciphertext already taken from OpenSSL but not yet written, or plaintext already decrypted, is dropped with the
+    // error, and a retried write would resend data the peer has partly received. Do not use the connection again,
+    // close the underlying stream with `closeUnderlying` instead.
     template<typename T>
         requires (zero::meta::Implements<T, IReader> && zero::meta::Implements<T, IWriter>)
     class TLS final : public IReader, public IWriter, public ICloseable, public IHalfCloseable {
@@ -296,6 +349,7 @@ namespace asyncio::net::tls {
 
         task::Task<std::size_t, std::error_code> handshake() {
             while (true) {
+                ERR_clear_error();
                 const auto result = SSL_do_handshake(mSSL.get());
 
                 if (result == 1) {
@@ -311,16 +365,19 @@ namespace asyncio::net::tls {
                     Z_CO_EXPECT(co_await transferOut());
                 }
                 else if (error == SSL_ERROR_SSL) {
+                    // Send the fatal alert OpenSSL queued, so the peer learns why the connection failed.
+                    std::ignore = co_await transferOut();
                     co_return std::unexpected{openSSLError()};
                 }
                 else {
-                    co_return std::unexpected{make_error_code(static_cast<OpenSSLError>(error))};
+                    co_return std::unexpected{make_error_code(static_cast<SSLError>(error))};
                 }
             }
         }
 
         task::Task<std::size_t, std::error_code> read(const std::span<std::byte> data) override {
             while (true) {
+                ERR_clear_error();
                 const auto result = SSL_read(mSSL.get(), data.data(), static_cast<int>(data.size()));
 
                 if (result > 0) {
@@ -328,10 +385,11 @@ namespace asyncio::net::tls {
                     co_return result;
                 }
 
-                if (result == 0)
+                // A fatal alert from the peer also returns 0, so only `SSL_ERROR_ZERO_RETURN` (close_notify) is EOF.
+                if (const auto error = SSL_get_error(mSSL.get(), result); error == SSL_ERROR_ZERO_RETURN) {
                     co_return 0;
-
-                if (const auto error = SSL_get_error(mSSL.get(), result); error == SSL_ERROR_WANT_READ) {
+                }
+                else if (error == SSL_ERROR_WANT_READ) {
                     Z_CO_EXPECT(co_await transferOut());
                     Z_CO_EXPECT(co_await transferIn());
                 }
@@ -339,16 +397,19 @@ namespace asyncio::net::tls {
                     Z_CO_EXPECT(co_await transferOut());
                 }
                 else if (error == SSL_ERROR_SSL) {
+                    // Send the fatal alert OpenSSL queued, so the peer learns why the connection failed.
+                    std::ignore = co_await transferOut();
                     co_return std::unexpected{openSSLError()};
                 }
                 else {
-                    co_return std::unexpected{make_error_code(static_cast<OpenSSLError>(error))};
+                    co_return std::unexpected{make_error_code(static_cast<SSLError>(error))};
                 }
             }
         }
 
         task::Task<std::size_t, std::error_code> write(const std::span<const std::byte> data) override {
             while (true) {
+                ERR_clear_error();
                 const auto result = SSL_write(mSSL.get(), data.data(), static_cast<int>(data.size()));
 
                 if (result > 0) {
@@ -367,13 +428,14 @@ namespace asyncio::net::tls {
                     co_return std::unexpected{openSSLError()};
                 }
                 else {
-                    co_return std::unexpected{make_error_code(static_cast<OpenSSLError>(error))};
+                    co_return std::unexpected{make_error_code(static_cast<SSLError>(error))};
                 }
             }
         }
 
         task::Task<void, std::error_code> shutdown() override {
             while (true) {
+                ERR_clear_error();
                 const auto result = SSL_shutdown(mSSL.get());
 
                 if (result == 0 || result == 1)
@@ -390,13 +452,14 @@ namespace asyncio::net::tls {
                     co_return std::unexpected{openSSLError()};
                 }
                 else {
-                    co_return std::unexpected{make_error_code(static_cast<OpenSSLError>(error))};
+                    co_return std::unexpected{make_error_code(static_cast<SSLError>(error))};
                 }
             }
         }
 
         task::Task<void, std::error_code> close() override {
             while (true) {
+                ERR_clear_error();
                 const auto result = SSL_shutdown(mSSL.get());
 
                 if (result == 0) {
@@ -420,7 +483,7 @@ namespace asyncio::net::tls {
                     co_return std::unexpected{openSSLError()};
                 }
                 else {
-                    co_return std::unexpected{make_error_code(static_cast<OpenSSLError>(error))};
+                    co_return std::unexpected{make_error_code(static_cast<SSLError>(error))};
                 }
             }
 
@@ -518,6 +581,7 @@ namespace asyncio::net::tls {
 
 Z_DECLARE_ERROR_CODES(
     asyncio::net::tls::OpenSSLError,
+    asyncio::net::tls::SSLError,
     asyncio::net::tls::Config::Error,
     asyncio::net::tls::TLSError
 )
