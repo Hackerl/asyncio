@@ -61,7 +61,10 @@ namespace asyncio {
 
         co_return co_await task::Cancellable{
             .awaitable = promise.getFuture(),
-            .cancel = [&] {
+            .cancel = [&]() -> std::expected<void, std::error_code> {
+                if (promise.isFulfilled())
+                    return std::unexpected{task::Error::CancellationTooLate};
+
                 return cancel(thread.native_handle());
             }
         };
@@ -189,7 +192,10 @@ namespace asyncio {
                     return uv::expected([&] {
                         return uv_cancel(reinterpret_cast<uv_req_t *>(&request));
                     }).transform([](const auto &) {
-                    }).or_else([&](const auto &) {
+                    }).or_else([&](const auto &) -> std::expected<void, std::error_code> {
+                        if (context.promise.isFulfilled())
+                            return std::unexpected{task::Error::CancellationTooLate};
+
                         return cancel();
                     });
                 }
@@ -230,7 +236,10 @@ namespace asyncio {
                     return uv::expected([&] {
                         return uv_cancel(reinterpret_cast<uv_req_t *>(&request));
                     }).transform([](const auto &) {
-                    }).or_else([&](const auto &) {
+                    }).or_else([&](const auto &) -> std::expected<void, std::error_code> {
+                        if (context.promise.isFulfilled())
+                            return std::unexpected{task::Error::CancellationTooLate};
+
                         return cancel();
                     });
                 }
@@ -386,7 +395,10 @@ namespace asyncio {
                     return uv::expected([&] {
                         return uv_cancel(reinterpret_cast<uv_req_t *>(&request));
                     }).transform([](const auto &) {
-                    }).or_else([&](const auto &) {
+                    }).or_else([&](const auto &) -> std::expected<void, std::error_code> {
+                        if (context.promise.isFulfilled())
+                            return std::unexpected{task::Error::CancellationTooLate};
+
                         return cancel();
                     });
                 }
@@ -435,7 +447,10 @@ namespace asyncio {
                     return uv::expected([&] {
                         return uv_cancel(reinterpret_cast<uv_req_t *>(&request));
                     }).transform([](const auto &) {
-                    }).or_else([&](const auto &) {
+                    }).or_else([&](const auto &) -> std::expected<void, std::error_code> {
+                        if (context.promise.isFulfilled())
+                            return std::unexpected{task::Error::CancellationTooLate};
+
                         return cancel();
                     });
                 }
