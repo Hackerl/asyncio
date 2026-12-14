@@ -310,10 +310,10 @@ std::expected<asyncio::Listener, std::error_code> asyncio::Listener::make(uv::Ha
             stream.raw(),
             256,
             [](auto *handle, const int status) {
-                auto &[h, event, ec] = *static_cast<Core *>(handle->data);
+                auto &[h, event, error] = *static_cast<Core *>(handle->data);
 
                 if (status < 0)
-                    ec = static_cast<uv::Error>(status);
+                    error = static_cast<uv::Error>(status);
 
                 event.set();
             }
@@ -330,8 +330,8 @@ std::expected<asyncio::Listener, std::error_code> asyncio::Listener::make(uv::Ha
 asyncio::task::Task<void, std::error_code> asyncio::Listener::accept(uv_stream_t *stream) {
     while (true) {
         // The listening handle stops after an unrecoverable error, so it stays reported by every call.
-        if (mCore->ec)
-            co_return std::unexpected{*mCore->ec};
+        if (mCore->error)
+            co_return std::unexpected{*mCore->error};
 
         const auto result = uv::expected([&] {
             return uv_accept(mCore->stream.raw(), stream);

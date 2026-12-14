@@ -44,7 +44,7 @@ namespace asyncio {
         struct Core {
             uv::Handle<uv_stream_t> stream;
             sync::Event event;
-            std::optional<std::error_code> ec;
+            std::optional<std::error_code> error;
         };
 
         explicit Listener(std::unique_ptr<Core> core);
