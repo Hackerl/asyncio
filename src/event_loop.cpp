@@ -35,11 +35,21 @@ void asyncio::EventLoop::onDestroy(std::function<void()> callback) {
 }
 
 std::shared_ptr<asyncio::EventLoop> asyncio::EventLoop::make() {
-    auto loop = std::make_unique<uv_loop_t>();
+    auto ptr = std::make_unique<uv_loop_t>();
 
     zero::error::guard(uv::expected([&] {
-        return uv_loop_init(loop.get());
+        return uv_loop_init(ptr.get());
     }));
+
+    std::unique_ptr<uv_loop_t, void (*)(uv_loop_t *)> loop{
+        ptr.release(),
+        [](uv_loop_t *p) {
+            zero::error::guard(uv::expected([&] {
+                return uv_loop_close(p);
+            }));
+            delete p;
+        }
+    };
 
     auto async = std::make_unique<uv_async_t>();
 
@@ -71,18 +81,7 @@ std::shared_ptr<asyncio::EventLoop> asyncio::EventLoop::make() {
     auto taskQueue = std::make_unique<TaskQueue>(uv::Handle{std::move(async)});
     taskQueue->async->data = taskQueue.get();
 
-    return std::make_shared<EventLoop>(
-        std::unique_ptr<uv_loop_t, void (*)(uv_loop_t *)>{
-            loop.release(),
-            [](uv_loop_t *ptr) {
-                zero::error::guard(uv::expected([&] {
-                    return uv_loop_close(ptr);
-                }));
-                delete ptr;
-            }
-        },
-        std::move(taskQueue)
-    );
+    return std::make_shared<EventLoop>(std::move(loop), std::move(taskQueue));
 }
 
 // ReSharper disable once CppMemberFunctionMayBeConst
