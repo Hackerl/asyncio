@@ -288,18 +288,20 @@ namespace asyncio::net::tls {
     class TLS final : public IReader, public IWriter, public ICloseable, public IHalfCloseable {
     public:
         TLS(T stream, std::unique_ptr<SSL, decltype(&SSL_free)> ssl)
-            : mStream{std::move(stream)}, mSSL{std::move(ssl)} {
+            : mStream{std::move(stream)}, mSSL{std::move(ssl)}, mCounter{0} {
         }
 
     private:
-        task::Task<void, std::error_code> transferIn() {
+        // `counter` is the value of `mCounter` when the caller got `SSL_ERROR_WANT_READ`. If another coroutine has
+        // read data since then, return without reading, so the caller retries instead of waiting for data that may
+        // never come.
+        task::Task<void, std::error_code> transferIn(const int counter) {
             auto &mutex = mMutexes[0];
-            const auto locked = mutex.locked();
 
             Z_CO_EXPECT(co_await mutex.lock());
             Z_DEFER(mutex.unlock());
 
-            if (locked)
+            if (mCounter != counter)
                 co_return {};
 
             std::array<std::byte, 10240> data; // NOLINT(*-pro-type-member-init)
@@ -311,6 +313,8 @@ namespace asyncio::net::tls {
 
             const auto result = BIO_write(SSL_get_rbio(mSSL.get()), data.data(), static_cast<int>(*n));
             assert(result == *n);
+
+            ++mCounter;
             co_return {};
         }
 
@@ -367,8 +371,9 @@ namespace asyncio::net::tls {
                 }
 
                 if (const auto error = SSL_get_error(mSSL.get(), result); error == SSL_ERROR_WANT_READ) {
+                    const auto counter = mCounter;
                     Z_CO_EXPECT(co_await transferOut());
-                    Z_CO_EXPECT(co_await transferIn());
+                    Z_CO_EXPECT(co_await transferIn(counter));
                 }
                 else if (error == SSL_ERROR_WANT_WRITE) {
                     Z_CO_EXPECT(co_await transferOut());
@@ -405,8 +410,9 @@ namespace asyncio::net::tls {
                     co_return 0;
                 }
                 else if (error == SSL_ERROR_WANT_READ) {
+                    const auto counter = mCounter;
                     Z_CO_EXPECT(co_await transferOut(false));
-                    Z_CO_EXPECT(co_await transferIn());
+                    Z_CO_EXPECT(co_await transferIn(counter));
                 }
                 else if (error == SSL_ERROR_WANT_WRITE) {
                     Z_CO_EXPECT(co_await transferOut());
@@ -437,8 +443,9 @@ namespace asyncio::net::tls {
                 }
 
                 if (const auto error = SSL_get_error(mSSL.get(), result); error == SSL_ERROR_WANT_READ) {
+                    const auto counter = mCounter;
                     Z_CO_EXPECT(co_await transferOut());
-                    Z_CO_EXPECT(co_await transferIn());
+                    Z_CO_EXPECT(co_await transferIn(counter));
                 }
                 else if (error == SSL_ERROR_WANT_WRITE) {
                     Z_CO_EXPECT(co_await transferOut());
@@ -461,8 +468,9 @@ namespace asyncio::net::tls {
                     co_return co_await transferOut();
 
                 if (const auto error = SSL_get_error(mSSL.get(), result); error == SSL_ERROR_WANT_READ) {
+                    const auto counter = mCounter;
                     Z_CO_EXPECT(co_await transferOut());
-                    Z_CO_EXPECT(co_await transferIn());
+                    Z_CO_EXPECT(co_await transferIn(counter));
                 }
                 else if (error == SSL_ERROR_WANT_WRITE) {
                     Z_CO_EXPECT(co_await transferOut());
@@ -492,8 +500,9 @@ namespace asyncio::net::tls {
                 }
 
                 if (const auto error = SSL_get_error(mSSL.get(), result); error == SSL_ERROR_WANT_READ) {
+                    const auto counter = mCounter;
                     Z_CO_EXPECT(co_await transferOut());
-                    Z_CO_EXPECT(co_await transferIn());
+                    Z_CO_EXPECT(co_await transferIn(counter));
                 }
                 else if (error == SSL_ERROR_WANT_WRITE) {
                     Z_CO_EXPECT(co_await transferOut());
@@ -517,6 +526,7 @@ namespace asyncio::net::tls {
         T mStream;
         std::unique_ptr<SSL, decltype(&SSL_free)> mSSL;
         std::array<sync::Mutex, 2> mMutexes;
+        int mCounter;
     };
 
     template<typename T>
