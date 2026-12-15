@@ -162,8 +162,11 @@ asyncio::net::tls::Config::loadSystemCerts(X509_STORE *store, const std::string 
         const auto *encoded = ctx->pbCertEncoded;
         const auto cert = d2i_X509(nullptr, &encoded, static_cast<long>(ctx->cbCertEncoded));
 
-        if (!cert)
-            return std::unexpected{openSSLError()};
+        // The system store can hold certificates OpenSSL cannot parse, skip them instead of failing the whole store.
+        if (!cert) {
+            ERR_clear_error();
+            continue;
+        }
 
         Z_DEFER(X509_free(cert));
         Z_EXPECT(expected([&] {
