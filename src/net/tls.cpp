@@ -158,17 +158,15 @@ asyncio::net::tls::Config::loadSystemCerts(X509_STORE *store, const std::string 
         if (!ctx)
             return {};
 
-        const auto cert = d2i_X509(
-            nullptr,
-            const_cast<const unsigned char **>(&ctx->pbCertEncoded),
-            static_cast<long>(ctx->cbCertEncoded)
-        );
+        // `d2i_X509` advances the pointer it is given, so pass a copy instead of the context's own field.
+        const auto *encoded = ctx->pbCertEncoded;
+        const auto cert = d2i_X509(nullptr, &encoded, static_cast<long>(ctx->cbCertEncoded));
 
         if (!cert)
             return std::unexpected{openSSLError()};
 
         Z_DEFER(X509_free(cert));
-        Z_EXPECT(asyncio::net::tls::expected([&] {
+        Z_EXPECT(expected([&] {
             return X509_STORE_add_cert(store, cert);
         }));
     }
