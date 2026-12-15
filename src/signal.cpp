@@ -19,9 +19,15 @@ asyncio::task::Task<int, std::error_code> asyncio::Signal::on(const int sig) {
     mSignal->data = &promise;
 
     co_await error::guard(uv::expected([&] {
-        return uv_signal_start_oneshot(
+        // Not `uv_signal_start_oneshot`: on Windows, libuv never clears the handle's one-shot dispatched flag, so a
+        // later `on` would never receive the signal.
+        return uv_signal_start(
             mSignal.raw(),
             [](auto *handle, const int s) {
+                zero::error::guard(uv::expected([&] {
+                    return uv_signal_stop(handle);
+                }));
+
                 static_cast<Promise<int, std::error_code> *>(handle->data)->resolve(s);
             },
             sig
