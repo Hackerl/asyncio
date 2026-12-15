@@ -39,6 +39,23 @@ ASYNC_TEST_CASE("mutex", "[sync::mutex]") {
         mutex.unlock();
     }
 
+    SECTION("try lock") {
+        REQUIRE_FALSE(mutex.tryLock());
+
+        auto task = mutex.lock();
+        REQUIRE_FALSE(task.done());
+
+        mutex.unlock();
+        REQUIRE_FALSE(mutex.locked());
+        REQUIRE_FALSE(mutex.tryLock());
+
+        REQUIRE(co_await task);
+        mutex.unlock();
+
+        REQUIRE(mutex.tryLock());
+        REQUIRE(mutex.locked());
+    }
+
     SECTION("cancel") {
         auto task = mutex.lock();
         REQUIRE(task.cancel());

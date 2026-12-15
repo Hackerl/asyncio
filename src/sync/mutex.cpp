@@ -42,6 +42,14 @@ asyncio::task::Task<void, std::error_code> asyncio::sync::Mutex::lock() {
     co_return {};
 }
 
+bool asyncio::sync::Mutex::tryLock() {
+    if (mLocked || !mPending.empty())
+        return false;
+
+    mLocked = true;
+    return true;
+}
+
 void asyncio::sync::Mutex::unlock() {
     assert(mLocked);
     mLocked = false;

@@ -19,6 +19,7 @@ namespace asyncio::sync {
 
     public:
         task::Task<void, std::error_code> lock();
+        bool tryLock();
         void unlock();
 
         [[nodiscard]] bool locked() const;
