@@ -99,9 +99,7 @@ namespace asyncio {
             if (*n == 0)
                 break;
 
-            co_await task::lock;
             Z_CO_EXPECT(co_await std::invoke(&IWriter::writeAll, writer, std::span{data.data(), *n}));
-            co_await task::unlock;
 
             written += *n;
         }
