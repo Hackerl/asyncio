@@ -22,10 +22,8 @@ asyncio::task::Task<void, std::error_code> asyncio::sync::Condition::wait(Mutex 
 
     co_await task::lock;
 
-    while (true) {
-        if (co_await mutex.lock())
-            break;
-    }
+    const auto locked = co_await mutex.lock();
+    assert(locked);
 
     co_await task::unlock;
 
