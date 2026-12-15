@@ -60,18 +60,19 @@ std::shared_ptr<asyncio::EventLoop> asyncio::EventLoop::make() {
             [](auto *handle) {
                 auto &[h, mutex, queue] = *static_cast<TaskQueue *>(handle->data);
 
-                while (true) {
-                    mutex.lock();
+                // Run only the tasks queued before this callback, so tasks that keep posting each other cannot starve
+                // timers and I/O. libuv clears the pending flag before calling us, so tasks posted meanwhile send
+                // again and run in the next loop iteration.
+                std::queue<std::function<void()>> tasks;
 
-                    if (queue.empty()) {
-                        mutex.unlock();
-                        break;
-                    }
+                {
+                    const std::lock_guard guard{mutex};
+                    tasks.swap(queue);
+                }
 
-                    const auto function = std::move(queue.front());
-                    queue.pop();
-                    mutex.unlock();
-
+                while (!tasks.empty()) {
+                    const auto function = std::move(tasks.front());
+                    tasks.pop();
                     function();
                 }
             }
