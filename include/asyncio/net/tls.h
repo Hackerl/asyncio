@@ -314,10 +314,19 @@ namespace asyncio::net::tls {
             co_return {};
         }
 
-        task::Task<void, std::error_code> transferOut() {
+        // With `wait` false, skip the flush if another coroutine holds the lock. Its loop reads the `wbio` until it is
+        // empty, so it also writes out what the caller just queued.
+        task::Task<void, std::error_code> transferOut(const bool wait = true) {
             auto &mutex = mMutexes[1];
 
-            Z_CO_EXPECT(co_await mutex.lock());
+            if (!wait) {
+                if (!mutex.tryLock())
+                    co_return {};
+            }
+            else {
+                Z_CO_EXPECT(co_await mutex.lock());
+            }
+
             Z_DEFER(mutex.unlock());
 
             std::array<std::byte, 10240> data; // NOLINT(*-pro-type-member-init)
@@ -384,8 +393,10 @@ namespace asyncio::net::tls {
                     static_cast<int>(std::min<std::size_t>(data.size(), std::numeric_limits<int>::max()))
                 );
 
+                // Do not wait for a concurrent write: it may be blocked until the peer reads, while the peer waits for
+                // us to read.
                 if (result > 0) {
-                    Z_CO_EXPECT(co_await transferOut());
+                    Z_CO_EXPECT(co_await transferOut(false));
                     co_return result;
                 }
 
@@ -394,7 +405,7 @@ namespace asyncio::net::tls {
                     co_return 0;
                 }
                 else if (error == SSL_ERROR_WANT_READ) {
-                    Z_CO_EXPECT(co_await transferOut());
+                    Z_CO_EXPECT(co_await transferOut(false));
                     Z_CO_EXPECT(co_await transferIn());
                 }
                 else if (error == SSL_ERROR_WANT_WRITE) {
