@@ -318,8 +318,9 @@ asyncio::net::dns::Resolver::getAddressInfo(
             }
 
             Z_DEFER(ares_freeaddrinfo(result));
+
             std::vector<Address> addresses;
-            std::error_code error;
+            std::optional<std::error_code> error;
 
             for (const auto *ptr = result->nodes; ptr; ptr = ptr->ai_next) {
                 auto address = addressFrom(ptr->ai_addr, ptr->ai_addrlen);
@@ -335,7 +336,7 @@ asyncio::net::dns::Resolver::getAddressInfo(
             // The lookup succeeded, but no entry could be converted: report why instead of an empty list.
             if (addresses.empty()) {
                 assert(error);
-                p->reject(error);
+                p->reject(*error);
                 return;
             }
 
@@ -449,8 +450,9 @@ asyncio::net::dns::getAddressInfo(
                 }
 
                 Z_DEFER(uv_freeaddrinfo(result));
+
                 std::vector<Address> addresses;
-                std::error_code error;
+                std::optional<std::error_code> error;
 
                 for (const auto *ptr = result; ptr; ptr = ptr->ai_next) {
                     auto address = addressFrom(ptr->ai_addr, static_cast<socklen_t>(ptr->ai_addrlen));
@@ -466,7 +468,7 @@ asyncio::net::dns::getAddressInfo(
                 // The lookup succeeded, but no entry could be converted: report why instead of an empty list.
                 if (addresses.empty()) {
                     assert(error);
-                    p->reject(error);
+                    p->reject(*error);
                     return;
                 }
 
