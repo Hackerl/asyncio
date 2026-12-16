@@ -66,12 +66,13 @@ asyncio::net::tls::Certificate::load(const std::string_view content) {
         certificates.push_back(Certificate{std::move(cert)});
     }
 
+    Z_DEFER(ERR_clear_error());
+
     // Running out of input fails with `PEM_R_NO_START_LINE`, any other error is a malformed certificate.
-    if (const auto error = ERR_peek_last_error();
+    if (const auto error = ERR_peek_error();
         ERR_GET_LIB(error) != ERR_LIB_PEM || ERR_GET_REASON(error) != PEM_R_NO_START_LINE)
         return std::unexpected{openSSLError()};
 
-    ERR_clear_error();
     return certificates;
 }
 
