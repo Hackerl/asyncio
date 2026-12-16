@@ -81,7 +81,7 @@ asyncio::net::tls::Certificate::loadFile(std::filesystem::path path) {
 }
 
 std::expected<asyncio::net::tls::PrivateKey, std::error_code>
-asyncio::net::tls::PrivateKey::load(const std::string_view content) {
+asyncio::net::tls::PrivateKey::load(const std::string_view content, const std::optional<std::string> &password) {
     const std::unique_ptr<BIO, decltype(&BIO_free)> bio{
         BIO_new_mem_buf(content.data(), static_cast<int>(content.length())),
         BIO_free
@@ -90,20 +90,45 @@ asyncio::net::tls::PrivateKey::load(const std::string_view content) {
     if (!bio)
         throw zero::error::StacktraceError<std::system_error>{openSSLError()};
 
+    // Without a callback, OpenSSL prompts on the terminal or reads stdin for the password of an encrypted key, which
+    // blocks the event loop. Supply the given password instead, and fail when there is none.
+    ERR_clear_error();
+
     std::shared_ptr<EVP_PKEY> key{
-        PEM_read_bio_PrivateKey(bio.get(), nullptr, nullptr, nullptr),
+        PEM_read_bio_PrivateKey(
+            bio.get(),
+            nullptr,
+            // ReSharper disable once CppParameterMayBeConstPtrOrRef
+            [](char *buffer, const int size, int, void *userdata) {
+                const auto &pw = *static_cast<const std::optional<std::string> *>(userdata);
+
+                if (!pw || pw->size() > static_cast<std::size_t>(size))
+                    return -1;
+
+                std::ranges::copy(*pw, buffer);
+                return static_cast<int>(pw->size());
+            },
+            const_cast<std::optional<std::string> *>(&password)
+        ),
         EVP_PKEY_free
     };
 
-    if (!key)
-        return std::unexpected{openSSLError()};
+    // The decoders queue several errors, and the last one says why: "bad password read" without a password, a
+    // decryption error with a wrong one.
+    if (!key) {
+        const auto error = ERR_peek_last_error();
+        ERR_clear_error();
+        return std::unexpected{static_cast<OpenSSLError>(error)};
+    }
 
     return PrivateKey{std::move(key)};
 }
 
 asyncio::task::Task<asyncio::net::tls::PrivateKey, std::error_code>
-asyncio::net::tls::PrivateKey::loadFile(std::filesystem::path path) {
-    co_return co_await fs::readString(std::move(path)).andThen(load);
+asyncio::net::tls::PrivateKey::loadFile(std::filesystem::path path, const std::optional<std::string> password) {
+    co_return co_await fs::readString(std::move(path)).andThen([&](const std::string &content) {
+        return load(content, password);
+    });
 }
 
 #ifdef ASYNCIO_EMBED_CA_CERT

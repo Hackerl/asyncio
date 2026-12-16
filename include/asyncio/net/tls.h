@@ -108,8 +108,12 @@ namespace asyncio::net::tls {
     struct PrivateKey {
         std::shared_ptr<EVP_PKEY> inner;
 
-        static std::expected<PrivateKey, std::error_code> load(std::string_view content);
-        static task::Task<PrivateKey, std::error_code> loadFile(std::filesystem::path path);
+        // `password` decrypts an encrypted key. Loading an encrypted key without it fails.
+        static std::expected<PrivateKey, std::error_code>
+        load(std::string_view content, const std::optional<std::string> &password = std::nullopt);
+
+        static task::Task<PrivateKey, std::error_code>
+        loadFile(std::filesystem::path path, std::optional<std::string> password = std::nullopt);
     };
 
     struct CertKeyPair {
