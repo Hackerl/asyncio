@@ -260,11 +260,14 @@ std::expected<asyncio::http::ws::Compressor, std::error_code>
 asyncio::http::ws::Compressor::make(const int windowBits) {
     auto stream = std::make_unique<z_stream>();
 
+    // Raw deflate rejects a window of 8 bits, which RFC 7692 lets the server ask for. zlib never emits a distance
+    // beyond the window minus 262 bytes, so a 9-bit window stays within 250 bytes and a peer inflating with 8 bits can
+    // still decompress it, as Chromium and Boost.Beast do.
     if (const auto result = deflateInit2(
         stream.get(),
         Z_DEFAULT_COMPRESSION,
         Z_DEFLATED,
-        -windowBits,
+        -std::max(windowBits, 9),
         8,
         Z_DEFAULT_STRATEGY
     ); result != Z_OK)
