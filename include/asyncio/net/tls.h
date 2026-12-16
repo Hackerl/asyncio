@@ -379,9 +379,12 @@ namespace asyncio::net::tls {
                     Z_CO_EXPECT(co_await transferOut());
                 }
                 else if (error == SSL_ERROR_SSL) {
+                    // Take the error before suspending: the error queue is per thread, and other connections on this
+                    // thread clear it or push their own errors meanwhile.
+                    const auto lastError = openSSLError();
                     // Send the fatal alert OpenSSL queued, so the peer learns why the connection failed.
                     std::ignore = co_await transferOut();
-                    co_return std::unexpected{openSSLError()};
+                    co_return std::unexpected{lastError};
                 }
                 else {
                     co_return std::unexpected{make_error_code(static_cast<SSLError>(error))};
@@ -418,9 +421,12 @@ namespace asyncio::net::tls {
                     Z_CO_EXPECT(co_await transferOut());
                 }
                 else if (error == SSL_ERROR_SSL) {
+                    // Take the error before suspending: the error queue is per thread, and other connections on this
+                    // thread clear it or push their own errors meanwhile.
+                    const auto lastError = openSSLError();
                     // Send the fatal alert OpenSSL queued, so the peer learns why the connection failed.
                     std::ignore = co_await transferOut();
-                    co_return std::unexpected{openSSLError()};
+                    co_return std::unexpected{lastError};
                 }
                 else {
                     co_return std::unexpected{make_error_code(static_cast<SSLError>(error))};
