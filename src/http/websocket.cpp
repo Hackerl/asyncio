@@ -364,8 +364,15 @@ asyncio::http::ws::Decompressor::decompress(const std::span<const std::byte> dat
                 mCore->stream->avail_out = buffer.size();
                 mCore->stream->next_out = reinterpret_cast<Bytef *>(buffer.data());
 
-                if (const auto result = inflate(mCore->stream.get(), Z_SYNC_FLUSH);
-                    result != Z_OK && result != Z_STREAM_END && result != Z_BUF_ERROR)
+                const auto result = inflate(mCore->stream.get(), Z_SYNC_FLUSH);
+
+                // A BFINAL block ends the DEFLATE stream, after which inflate consumes no more input and every later
+                // message would decompress to nothing. RFC 7692 7.2.1 allows it, but no mainstream peer sends one, so
+                // reject it instead of supporting it.
+                if (result == Z_STREAM_END)
+                    return std::unexpected{Error::UnsupportedFinalBlock};
+
+                if (result != Z_OK && result != Z_BUF_ERROR)
                     return std::unexpected{static_cast<ZLIBError>(result)};
 
                 const auto produced = buffer.size() - mCore->stream->avail_out;

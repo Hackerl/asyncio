@@ -159,7 +159,8 @@ namespace asyncio::http::ws {
         Z_DEFINE_ERROR_CODE_INNER(
             Error,
             "asyncio::http::ws::Decompressor",
-            OutputTooLarge, "Decompressed output too large"
+            OutputTooLarge, "Decompressed output too large",
+            UnsupportedFinalBlock, "Unsupported DEFLATE block with BFINAL set"
         )
 
         Decompressor(Decompressor &&) noexcept;
@@ -168,8 +169,9 @@ namespace asyncio::http::ws {
 
         static std::expected<Decompressor, std::error_code> make(int windowBits);
 
-        // Fails with `Error::OutputTooLarge` if the decompressed output exceeds `maxSize`.
-        // The stream state is undefined after that error, so the connection must be closed.
+        // Fails with `Error::OutputTooLarge` if the decompressed output exceeds `maxSize`, and with
+        // `Error::UnsupportedFinalBlock` if the data contains a DEFLATE block with BFINAL set.
+        // The stream state is undefined after either error, so the connection must be closed.
         task::Task<std::vector<std::byte>, std::error_code>
         decompress(std::span<const std::byte> data, std::size_t maxSize);
 
