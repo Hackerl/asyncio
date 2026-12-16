@@ -75,18 +75,18 @@ asyncio::task::Task<void> asyncMain(const int argc, char *argv[]) {
 
     const auto verifyClient = cmdline.exist("verify");
 
-    auto cert = co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(certFile));
+    auto chain = co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(certFile));
     auto key = co_await asyncio::error::guard(asyncio::net::tls::PrivateKey::loadFile(keyFile));
 
     asyncio::net::tls::ServerConfig config;
 
     if (caFile)
-        config.rootCAs({co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(*caFile))});
+        config.rootCAs(co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(*caFile)));
 
     auto context = co_await asyncio::error::guard(
         config
         .verifyClient(verifyClient)
-        .certKeyPairs({{.cert = std::move(cert), .key = std::move(key)}})
+        .certKeyPairs({{.chain = std::move(chain), .key = std::move(key)}})
         .build()
     );
 

@@ -32,12 +32,12 @@ asyncio::task::Task<void> asyncMain(const int argc, char *argv[]) {
     asyncio::net::tls::ClientConfig config;
 
     if (caFile)
-        config.rootCAs({co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(*caFile))});
+        config.rootCAs(co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(*caFile)));
 
     if (certFile && keyFile) {
-        auto cert = co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(*certFile));
+        auto chain = co_await asyncio::error::guard(asyncio::net::tls::Certificate::loadFile(*certFile));
         auto key = co_await asyncio::error::guard(asyncio::net::tls::PrivateKey::loadFile(*keyFile));
-        config.certKeyPairs({{.cert = std::move(cert), .key = std::move(key)}});
+        config.certKeyPairs({{.chain = std::move(chain), .key = std::move(key)}});
     }
 
     config.insecure(insecure);

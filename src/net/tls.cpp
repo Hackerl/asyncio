@@ -41,7 +41,7 @@ std::optional<std::filesystem::path> asyncio::net::tls::systemCABundle() {
 }
 #endif
 
-std::expected<asyncio::net::tls::Certificate, std::error_code>
+std::expected<std::list<asyncio::net::tls::Certificate>, std::error_code>
 asyncio::net::tls::Certificate::load(const std::string_view content) {
     const std::unique_ptr<BIO, decltype(&BIO_free)> bio{
         BIO_new_mem_buf(content.data(), static_cast<int>(content.length())),
@@ -51,18 +51,31 @@ asyncio::net::tls::Certificate::load(const std::string_view content) {
     if (!bio)
         throw zero::error::StacktraceError<std::system_error>{openSSLError()};
 
-    std::shared_ptr<X509> cert{
-        PEM_read_bio_X509(bio.get(), nullptr, nullptr, nullptr),
-        X509_free
-    };
+    ERR_clear_error();
+    std::list<Certificate> certificates;
 
-    if (!cert)
+    while (true) {
+        std::shared_ptr<X509> cert{
+            PEM_read_bio_X509(bio.get(), nullptr, nullptr, nullptr),
+            X509_free
+        };
+
+        if (!cert)
+            break;
+
+        certificates.push_back(Certificate{std::move(cert)});
+    }
+
+    // Running out of input fails with `PEM_R_NO_START_LINE`, any other error is a malformed certificate.
+    if (const auto error = ERR_peek_last_error();
+        ERR_GET_LIB(error) != ERR_LIB_PEM || ERR_GET_REASON(error) != PEM_R_NO_START_LINE)
         return std::unexpected{openSSLError()};
 
-    return Certificate{std::move(cert)};
+    ERR_clear_error();
+    return certificates;
 }
 
-asyncio::task::Task<asyncio::net::tls::Certificate, std::error_code>
+asyncio::task::Task<std::list<asyncio::net::tls::Certificate>, std::error_code>
 asyncio::net::tls::Certificate::loadFile(std::filesystem::path path) {
     co_return co_await fs::readString(std::move(path)).andThen(load);
 }

@@ -100,8 +100,9 @@ namespace asyncio::net::tls {
     struct Certificate {
         std::shared_ptr<X509> inner;
 
-        static std::expected<Certificate, std::error_code> load(std::string_view content);
-        static task::Task<Certificate, std::error_code> loadFile(std::filesystem::path path);
+        // Loads every certificate in the PEM content, in order. Content without any certificate yields an empty list.
+        static std::expected<std::list<Certificate>, std::error_code> load(std::string_view content);
+        static task::Task<std::list<Certificate>, std::error_code> loadFile(std::filesystem::path path);
     };
 
     struct PrivateKey {
@@ -112,7 +113,8 @@ namespace asyncio::net::tls {
     };
 
     struct CertKeyPair {
-        Certificate cert;
+        // The certificate first, followed by the intermediate certificates that issued it, as in a `fullchain.pem`.
+        std::list<Certificate> chain;
         PrivateKey key;
     };
 
@@ -222,10 +224,20 @@ namespace asyncio::net::tls {
                 }
             }
 
-            for (const auto &[cert, key]: self.mCertKeyPairs) {
+            for (const auto &[chain, key]: self.mCertKeyPairs) {
+                assert(!chain.empty());
+
                 Z_EXPECT(expected([&] {
-                    return SSL_CTX_use_certificate(context.get(), cert.inner.get());
+                    return SSL_CTX_use_certificate(context.get(), chain.front().inner.get());
                 }));
+
+                // Each chain certificate is added to the certificate set just above, so every pair keeps its own chain.
+                for (const auto &[cert]: chain | std::views::drop(1)) {
+                    Z_EXPECT(expected([&] {
+                        return SSL_CTX_add1_chain_cert(context.get(), cert.get());
+                    }));
+                }
+
                 Z_EXPECT(expected([&] {
                     return SSL_CTX_use_PrivateKey(context.get(), key.inner.get());
                 }));

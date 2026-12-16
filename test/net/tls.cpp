@@ -131,26 +131,26 @@ kG2Tk45rOptWNMzJkor/k4U=
 -----END PRIVATE KEY-----)";
 
 ASYNC_TEST_CASE("tls stream", "[net::tls]") {
-    const auto ca = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(CACert));
+    const auto rootCAs = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(CACert));
 
-    auto serverCert = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(ServerCert));
+    auto serverChain = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(ServerCert));
     auto serverKey = co_await asyncio::error::guard(asyncio::net::tls::PrivateKey::load(ServerKey));
 
     auto serverContext = co_await asyncio::error::guard(
         asyncio::net::tls::ServerConfig{}
         .verifyClient(true)
-        .rootCAs({ca})
-        .certKeyPairs({{.cert = std::move(serverCert), .key = std::move(serverKey)}})
+        .rootCAs(rootCAs)
+        .certKeyPairs({{.chain = std::move(serverChain), .key = std::move(serverKey)}})
         .build()
     );
 
-    auto clientCert = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(ClientCert));
+    auto clientChain = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(ClientCert));
     auto clientKey = co_await asyncio::error::guard(asyncio::net::tls::PrivateKey::load(ClientKey));
 
     auto clientContext = co_await asyncio::error::guard(
         asyncio::net::tls::ClientConfig{}
-        .rootCAs({ca})
-        .certKeyPairs({{.cert = std::move(clientCert), .key = std::move(clientKey)}})
+        .rootCAs(rootCAs)
+        .certKeyPairs({{.chain = std::move(clientChain), .key = std::move(clientKey)}})
         .build()
     );
 
@@ -222,20 +222,20 @@ ASYNC_TEST_CASE("tls stream", "[net::tls]") {
 }
 
 ASYNC_TEST_CASE("tls server name", "[net::tls]") {
-    const auto ca = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(CACert));
+    const auto rootCAs = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(CACert));
 
-    auto serverCert = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(ServerCert));
+    auto serverChain = co_await asyncio::error::guard(asyncio::net::tls::Certificate::load(ServerCert));
     auto serverKey = co_await asyncio::error::guard(asyncio::net::tls::PrivateKey::load(ServerKey));
 
     auto serverContext = co_await asyncio::error::guard(
         asyncio::net::tls::ServerConfig{}
-        .certKeyPairs({{.cert = std::move(serverCert), .key = std::move(serverKey)}})
+        .certKeyPairs({{.chain = std::move(serverChain), .key = std::move(serverKey)}})
         .build()
     );
 
     auto clientContext = co_await asyncio::error::guard(
         asyncio::net::tls::ClientConfig{}
-        .rootCAs({ca})
+        .rootCAs(rootCAs)
         .build()
     );
 
