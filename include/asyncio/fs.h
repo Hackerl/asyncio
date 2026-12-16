@@ -5,6 +5,11 @@
 #include <zero/filesystem.h>
 
 namespace asyncio::fs {
+    // File operations run on the libuv thread pool and cannot be cancelled once a worker has picked them up. Use
+    // `File` for regular files only: opening or reading a FIFO, a tty or a device can block a worker until the peer
+    // shows up, and a few such calls exhaust the pool and stall every other `fs` call, `toThreadPool` and DNS lookups.
+    // For a FIFO or a tty, open it with `O_NONBLOCK` so `open` itself does not block, and wrap the descriptor with
+    // `Pipe::from` instead.
     class File final : public IFileDescriptor, public IReader, public IWriter, public ICloseable, public ISeekable {
     public:
         explicit File(uv_file file);
