@@ -258,10 +258,13 @@ namespace asyncio::http {
 
             auto response = co_await perform(*connection);
 
+            // The server may answer before it has read the whole payload. Abort the upload instead of
+            // continuing it in the background, so reading the response body then fails.
+            aborted = true;
+
             if (task && !task->done()) {
-                aborted = true;
                 std::ignore = task->cancel();
-                std::ignore = co_await std::move(*future);
+                std::ignore = co_await *std::exchange(future, std::nullopt);
             }
 
             co_return response;

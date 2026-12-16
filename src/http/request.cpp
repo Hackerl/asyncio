@@ -393,6 +393,11 @@ std::size_t asyncio::http::Requests::onRead(char *buffer, const std::size_t size
         return length;
     };
 
+    // `request` stops reading the payload once the response arrives. curl keeps uploading after a 2xx response,
+    // so abort the transfer when it asks for more.
+    if (aborted)
+        return CURL_READFUNC_ABORT;
+
     if (task) {
         assert(task->done());
         assert(future);
