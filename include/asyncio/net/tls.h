@@ -235,6 +235,19 @@ namespace asyncio::net::tls {
                 SSL_CTX_set_verify(context.get(), self.mInsecure ? SSL_VERIFY_NONE : SSL_VERIFY_PEER, nullptr);
             }
             else {
+                // OpenSSL rejects a resumed session when the peer is verified and no session id context is set,
+                // instead of treating it as a cache miss. Each context has its own session cache, so a fixed value is
+                // enough.
+                constexpr std::string_view sessionIDContext{"asyncio"};
+
+                zero::error::guard(expected([&] {
+                    return SSL_CTX_set_session_id_context(
+                        context.get(),
+                        reinterpret_cast<const unsigned char *>(sessionIDContext.data()),
+                        sessionIDContext.size()
+                    );
+                }));
+
                 SSL_CTX_set_verify(
                     context.get(),
                     self.mInsecure ? SSL_VERIFY_NONE : SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT,
