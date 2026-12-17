@@ -454,7 +454,7 @@ asyncio::http::ws::WebSocket::connect(
                 return std::make_shared<net::TCPStream>(std::move(value));
             });
         Z_CO_EXPECT(stream);
-        Z_CO_EXPECT(stream.value()->keepalive(DefaultTCPKeepaliveOptions));
+        Z_CO_EXPECT(stream.value()->keepaliveEx(DefaultTCPKeepaliveOptions));
         reader = *stream;
         writer = *stream;
         closeable = *std::move(stream);
@@ -462,7 +462,7 @@ asyncio::http::ws::WebSocket::connect(
     else if (scheme == WebSocketSecureScheme) {
         auto stream = co_await net::TCPStream::connect(address, *port);
         Z_CO_EXPECT(stream);
-        Z_CO_EXPECT(stream->keepalive(DefaultTCPKeepaliveOptions));
+        Z_CO_EXPECT(stream->keepaliveEx(DefaultTCPKeepaliveOptions));
 
         if (!context) {
             auto ctx = net::tls::ClientConfig{}.build();

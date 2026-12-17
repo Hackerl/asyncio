@@ -180,7 +180,7 @@ asyncio::net::TCPStream::keepalive(const std::optional<std::chrono::seconds> del
 }
 
 std::expected<void, std::error_code>
-asyncio::net::TCPStream::keepalive(const std::optional<KeepaliveOptions> &options) {
+asyncio::net::TCPStream::keepaliveEx(const std::optional<KeepaliveOptions> &options) {
     Z_EXPECT(uv::expected([&] {
         return uv_tcp_keepalive_ex(
             reinterpret_cast<uv_tcp_t *>(mStream.mStream.raw()),

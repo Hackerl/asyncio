@@ -32,11 +32,8 @@ namespace asyncio::net {
 
         std::expected<void, std::error_code> noDelay(bool enable);
 
-        std::expected<void, std::error_code>
-        keepalive(std::optional<std::chrono::seconds> delay = std::nullopt);
-
-        std::expected<void, std::error_code>
-        keepalive(const std::optional<KeepaliveOptions> &options = std::nullopt);
+        std::expected<void, std::error_code> keepalive(std::optional<std::chrono::seconds> delay);
+        std::expected<void, std::error_code> keepaliveEx(const std::optional<KeepaliveOptions> &options);
 
         std::expected<void, std::error_code> simultaneousAccepts(bool enable);
 
