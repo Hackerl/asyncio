@@ -1,8 +1,9 @@
 #include <asyncio/net/net.h>
+#include <zero/strings.h>
+#include <algorithm>
 
 #ifdef _WIN32
 #include <netioapi.h>
-#include <zero/strings.h>
 #elifdef __linux__
 #include <net/if.h>
 #include <netinet/in.h>
@@ -87,8 +88,15 @@ asyncio::net::addressFrom(const sockaddr *addr, const socklen_t length) {
 
         std::array<char, IF_NAMESIZE + 1> name{};
 
-        if (!if_indextoname(address->sin6_scope_id, name.data()))
+        // On Windows, `if_indextoname` comes from iphlpapi and leaves `errno` unset, which could yield an error code
+        // of 0.
+        if (!if_indextoname(address->sin6_scope_id, name.data())) {
+#ifdef _WIN32
+            return std::unexpected{make_error_code(std::errc::no_such_device)};
+#else
             return std::unexpected{std::error_code{errno, std::generic_category()}};
+#endif
+        }
 
         ipv6.zone = name.data();
         return ipv6;
@@ -151,10 +159,29 @@ asyncio::net::socketAddressFrom(const Address &address) {
                 if (!arg.zone)
                     return SocketAddress{std::move(addr), static_cast<socklen_t>(sizeof(sockaddr_in6))};
 
-                const auto index = if_nametoindex(arg.zone->c_str());
+                const auto &zone = *arg.zone;
 
-                if (!index)
+                // RFC 4007 11.2 allows the zone to be a numeric index as well as an interface name, and the index is
+                // the common form on Windows.
+                if (!zone.empty() && std::ranges::all_of(zone, [](const unsigned char c) { return std::isdigit(c); })) {
+                    const auto index = zero::strings::toNumber<std::uint32_t>(zone);
+                    Z_EXPECT(index);
+
+                    ptr->sin6_scope_id = *index;
+                    return SocketAddress{std::move(addr), static_cast<socklen_t>(sizeof(sockaddr_in6))};
+                }
+
+                const auto index = if_nametoindex(zone.c_str());
+
+                // On Windows, `if_nametoindex` comes from iphlpapi and leaves `errno` unset, which could yield an
+                // error code of 0.
+                if (!index) {
+#ifdef _WIN32
+                    return std::unexpected{make_error_code(std::errc::no_such_device)};
+#else
                     return std::unexpected{std::error_code{errno, std::generic_category()}};
+#endif
+                }
 
                 ptr->sin6_scope_id = index;
                 return SocketAddress{std::move(addr), static_cast<socklen_t>(sizeof(sockaddr_in6))};
