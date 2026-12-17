@@ -217,6 +217,7 @@ namespace asyncio::http::ws {
             InvalidHTTPHeader, "Invalid HTTP header",
             NoAcceptHeader, "No WebSocket accept header",
             HashMismatch, "Hash mismatch",
+            InvalidExtension, "Invalid WebSocket extension parameter",
             UnsupportedMaskedFrame, "Unsupported masked frame",
             UnsupportedOpcode, "Unsupported opcode",
             ConnectionClosed, "Connection closed",

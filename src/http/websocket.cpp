@@ -167,12 +167,26 @@ namespace {
             else if (item.starts_with("server_max_window_bits=")) {
                 const auto windowBits = zero::strings::toNumber<int>(item.substr(23));
                 Z_EXPECT(windowBits);
-                config.serverMaxWindowBits = *windowBits;
+
+                const auto bits = *windowBits;
+
+                // RFC 7692 7.1.2: the window bits are between 8 and 15. A value outside that range fails the
+                // connection; it would otherwise reach zlib, and negating INT_MIN there is undefined.
+                if (bits < 8 || bits > 15)
+                    return std::unexpected{asyncio::http::ws::WebSocket::Error::InvalidExtension};
+
+                config.serverMaxWindowBits = bits;
             }
             else if (item.starts_with("client_max_window_bits=")) {
                 const auto windowBits = zero::strings::toNumber<int>(item.substr(23));
                 Z_EXPECT(windowBits);
-                config.clientMaxWindowBits = *windowBits;
+
+                const auto bits = *windowBits;
+
+                if (bits < 8 || bits > 15)
+                    return std::unexpected{asyncio::http::ws::WebSocket::Error::InvalidExtension};
+
+                config.clientMaxWindowBits = bits;
             }
         }
 
