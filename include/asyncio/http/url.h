@@ -168,23 +168,27 @@ namespace asyncio::http {
             return std::forward<Self>(self).appendQuery(key, std::to_string(value));
         }
 
+        // Appends `segment` as a single path segment: it is percent-encoded as a whole, including `/` and `%`, so
+        // append("a/b") adds the segment `a%2Fb`. Call append once per segment to add several. The existing path is
+        // kept as encoded, so an encoded `/` in it stays part of its segment.
         template<zero::meta::Mutable Self>
-        Self &&append(this Self &&self, const std::string &subPath) {
-            assert(!subPath.empty());
-            assert(subPath.front() != '/');
+        Self &&append(this Self &&self, const std::string &segment) {
+            assert(!segment.empty());
 
-            if (const auto parent = self.path(); parent.back() != '/')
-                self.path(parent + '/' + subPath);
-            else
-                self.path(parent + subPath);
+            const auto parent = self.rawPath();
+            const auto path = (parent.back() == '/' ? parent : parent + '/') + urlEscape(segment);
+
+            zero::error::guard(expected([&] {
+                return curl_url_set(self.mURL.get(), CURLUPART_PATH, path.c_str(), 0);
+            }));
 
             return std::forward<Self>(self);
         }
 
         template<typename Self, typename T>
             requires (!std::is_const_v<Self> && std::is_arithmetic_v<T> && !std::same_as<T, bool>)
-        Self &&append(this Self &&self, T subPath) {
-            return std::forward<Self>(self).append(std::to_string(subPath));
+        Self &&append(this Self &&self, T segment) {
+            return std::forward<Self>(self).append(std::to_string(segment));
         }
 
     private:

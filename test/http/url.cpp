@@ -133,8 +133,8 @@ TEST_CASE("URL", "[http::url]") {
                 url.append("api");
                 REQUIRE(url.path() == "/api");
 
-                url.append("login/");
-                REQUIRE(url.path() == "/api/login/");
+                url.append("login");
+                REQUIRE(url.path() == "/api/login");
             }
 
             SECTION("number") {
