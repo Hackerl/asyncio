@@ -333,6 +333,11 @@ asyncio::net::dns::Resolver::getAddressInfo(
                     continue;
                 }
 
+                // Keep the order of the results: it follows RFC 6724 and gai.conf, and callers try the addresses in
+                // order. Only skip duplicates, which come from one entry per socket type.
+                if (std::ranges::find(addresses, *address) != addresses.end())
+                    continue;
+
                 addresses.push_back(*std::move(address));
             }
 
@@ -342,10 +347,6 @@ asyncio::net::dns::Resolver::getAddressInfo(
                 p->reject(*error);
                 return;
             }
-
-            std::ranges::sort(addresses);
-            const auto [first, last] = std::ranges::unique(addresses);
-            addresses.erase(first, last);
 
             p->resolve(std::move(addresses));
         },
@@ -465,6 +466,11 @@ asyncio::net::dns::getAddressInfo(
                         continue;
                     }
 
+                    // Keep the order of the results: it follows RFC 6724 and gai.conf, and callers try the addresses
+                    // in order. Only skip duplicates, which come from one entry per socket type.
+                    if (std::ranges::find(addresses, *address) != addresses.end())
+                        continue;
+
                     addresses.push_back(*std::move(address));
                 }
 
@@ -474,10 +480,6 @@ asyncio::net::dns::getAddressInfo(
                     p->reject(*error);
                     return;
                 }
-
-                std::ranges::sort(addresses);
-                const auto [first, last] = std::ranges::unique(addresses);
-                addresses.erase(first, last);
 
                 p->resolve(std::move(addresses));
             },
