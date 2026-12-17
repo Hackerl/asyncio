@@ -140,6 +140,9 @@ std::array<asyncio::Stream, 2> asyncio::Stream::pair() {
 }
 
 asyncio::task::Task<std::size_t, std::error_code> asyncio::Stream::read(const std::span<std::byte> data) {
+    // With an empty buffer libuv waits until the stream is readable and then fails with UV_ENOBUFS.
+    assert(!data.empty());
+
     struct Context {
         std::span<std::byte> data;
         Promise<std::size_t, std::error_code> promise;
