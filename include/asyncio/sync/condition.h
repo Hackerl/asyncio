@@ -21,7 +21,7 @@ namespace asyncio::sync {
         void broadcast();
 
     private:
-        int mCounter{0};
+        unsigned int mCounter{0};
         std::list<std::shared_ptr<Promise<void, std::error_code>>> mPending;
     };
 }

@@ -324,7 +324,7 @@ namespace asyncio::net::tls {
         // `counter` is the value of `mCounter` when the caller got `SSL_ERROR_WANT_READ`. If another coroutine has
         // read data since then, return without reading, so the caller retries instead of waiting for data that may
         // never come.
-        task::Task<void, std::error_code> transferIn(const int counter) {
+        task::Task<void, std::error_code> transferIn(const unsigned int counter) {
             auto &mutex = mMutexes[0];
 
             Z_CO_EXPECT(co_await mutex.lock());
@@ -561,7 +561,7 @@ namespace asyncio::net::tls {
         T mStream;
         std::unique_ptr<SSL, decltype(&SSL_free)> mSSL;
         std::array<sync::Mutex, 2> mMutexes;
-        int mCounter;
+        unsigned int mCounter;
     };
 
     template<typename T>
