@@ -185,8 +185,11 @@ void asyncio::net::dns::Resolver::Core::updatePoll(const ares_socket_t socket, c
                 // Copy: ares_process_fd may trigger updatePoll which deletes the context.
                 const auto core = context->core;
 
+                // libuv reports POLLERR as an error and stops the poll. Like c-ares's own event backends, treat it as
+                // readable: reading picks up the pending error (e.g. ECONNREFUSED after an ICMP port unreachable), so
+                // c-ares closes the connection and fails over now instead of at the timeout.
                 if (status < 0) {
-                    ares_process_fd(core->channel.get(), ARES_SOCKET_BAD, ARES_SOCKET_BAD);
+                    ares_process_fd(core->channel.get(), context->socket, ARES_SOCKET_BAD);
                     core->updateTimer();
                     return;
                 }
