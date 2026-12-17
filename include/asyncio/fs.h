@@ -29,9 +29,12 @@ namespace asyncio::fs {
     };
 
     using zero::filesystem::absolute;
-    using zero::filesystem::relative;
-    using zero::filesystem::proximate;
-    using zero::filesystem::currentPath;
+
+    // Reading the current directory does not touch the file system, so it stays synchronous. Setting it resolves the
+    // path and may block on a remote file system, so that overload runs on the thread pool.
+    inline std::filesystem::path currentPath() {
+        return zero::filesystem::currentPath();
+    }
 
     task::Task<File, std::error_code> open(std::filesystem::path path, int flags, int mode = 0644);
 
