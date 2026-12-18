@@ -115,7 +115,7 @@ namespace asyncio::http {
     public:
         Response(std::shared_ptr<Core> core, std::shared_ptr<Connection> connection);
         Response(Response &&) = default;
-        Response &operator=(Response &&rhs) noexcept = default;
+        Response &operator=(Response &&rhs) noexcept;
         ~Response() override;
 
         [[nodiscard]] long statusCode() const;

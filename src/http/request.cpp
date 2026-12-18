@@ -175,6 +175,15 @@ asyncio::http::Response::Response(std::shared_ptr<Core> core, std::shared_ptr<Co
     : mCore{std::move(core)}, mConnection{std::move(connection)} {
 }
 
+// The old value is destroyed through ~Response, which removes the easy handle from the multi handle before either is
+// cleaned up. The defaulted operator released mCore first, so curl_multi_cleanup could run with the handle attached.
+asyncio::http::Response &asyncio::http::Response::operator=(Response &&rhs) noexcept {
+    Response tmp{std::move(rhs)};
+    std::swap(mCore, tmp.mCore);
+    std::swap(mConnection, tmp.mConnection);
+    return *this;
+}
+
 asyncio::http::Response::~Response() {
     if (!mConnection)
         return;
