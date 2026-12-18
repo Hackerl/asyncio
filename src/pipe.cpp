@@ -61,7 +61,7 @@ std::expected<std::string, std::error_code> asyncio::Pipe::localAddress() const 
         return uv_pipe_getsockname(reinterpret_cast<const uv_pipe_t *>(mStream.raw()), address.data(), &size);
     }));
 
-    assert(address.size() == size);
+    address.resize(size);
     return address;
 }
 
@@ -89,7 +89,7 @@ std::expected<std::string, std::error_code> asyncio::Pipe::remoteAddress() const
         return uv_pipe_getpeername(reinterpret_cast<const uv_pipe_t *>(mStream.raw()), address.data(), &size);
     }));
 
-    assert(address.size() == size);
+    address.resize(size);
     return address;
 }
 
@@ -156,7 +156,7 @@ std::expected<std::string, std::error_code> asyncio::PipeListener::address() con
         return uv_pipe_getsockname(reinterpret_cast<const uv_pipe_t *>(mCore->stream.raw()), address.data(), &size);
     }));
 
-    assert(address.size() == size);
+    address.resize(size);
     return address;
 }
 
