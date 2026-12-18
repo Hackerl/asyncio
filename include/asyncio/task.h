@@ -149,7 +149,7 @@ namespace asyncio::task {
         });
 
     template<typename T, typename E = std::exception_ptr>
-    class Task {
+    class [[nodiscard]] Task {
     public:
         using value_type = T;
         using error_type = E;
