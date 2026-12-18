@@ -647,6 +647,11 @@ asyncio::http::Requests::prepare(std::string method, const URL &url, const std::
         return curl_easy_setopt(easy, CURLOPT_SSL_VERIFYPEER, insecure ? 0L : 1L);
     }));
 
+    // VERIFYPEER alone still checks the host name. Skip both, as net::tls does with SSL_VERIFY_NONE.
+    zero::error::guard(expected([&] {
+        return curl_easy_setopt(easy, CURLOPT_SSL_VERIFYHOST, insecure ? 0L : 2L);
+    }));
+
     if (ca) {
         zero::error::guard(expected([&] {
             return curl_easy_setopt(easy, CURLOPT_CAINFO, zero::filesystem::stringify(*ca).c_str());
