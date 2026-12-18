@@ -757,7 +757,7 @@ asyncio::http::Requests::request(
     const auto easy = connection.value()->easy.get();
 
     zero::error::guard(expected([&] {
-        return curl_easy_setopt(easy, CURLOPT_POSTFIELDSIZE, static_cast<long>(payload.length()));
+        return curl_easy_setopt(easy, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(payload.length()));
     }));
 
     zero::error::guard(expected([&] {
@@ -777,17 +777,23 @@ asyncio::http::Requests::request(
     auto connection = prepare(std::move(method), url, options);
     Z_CO_EXPECT(connection);
 
+    const auto easy = connection.value()->easy.get();
+    const auto body = to_string(
+        fmt::join(
+            payload | std::views::transform([](const auto &it) {
+                return urlEscape(it.first) + "=" + urlEscape(it.second);
+            }),
+            "&"
+        )
+    );
+
+    // Without a size set first, curl copies the data as a string and rejects one longer than 8000000 bytes.
     zero::error::guard(expected([&] {
-        return curl_easy_setopt(
-            connection.value()->easy.get(),
-            CURLOPT_COPYPOSTFIELDS,
-            to_string(fmt::join(
-                payload | std::views::transform([](const auto &it) {
-                    return urlEscape(it.first) + "=" + urlEscape(it.second);
-                }),
-                "&"
-            )).c_str()
-        );
+        return curl_easy_setopt(easy, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body.size()));
+    }));
+
+    zero::error::guard(expected([&] {
+        return curl_easy_setopt(easy, CURLOPT_COPYPOSTFIELDS, body.c_str());
     }));
 
     co_return co_await perform(*std::move(connection));

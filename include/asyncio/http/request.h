@@ -199,12 +199,15 @@ namespace asyncio::http {
             else
                 body = nlohmann::json(payload).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 
+            const auto easy = connection->get()->easy.get();
+
+            // Without a size set first, curl copies the data as a string and rejects one longer than 8000000 bytes.
             co_await error::guard(expected([&] {
-                return curl_easy_setopt(
-                    connection->get()->easy.get(),
-                    CURLOPT_COPYPOSTFIELDS,
-                    body.c_str()
-                );
+                return curl_easy_setopt(easy, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body.size()));
+            }));
+
+            co_await error::guard(expected([&] {
+                return curl_easy_setopt(easy, CURLOPT_COPYPOSTFIELDS, body.c_str());
             }));
 
             co_return co_await perform(*std::move(connection));
