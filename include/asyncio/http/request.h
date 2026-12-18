@@ -231,7 +231,7 @@ namespace asyncio::http {
 
             // `CURLOPT_UPLOAD` will cause the http method to become `PUT`.
             co_await error::guard(expected([&] {
-                return curl_easy_setopt(easy, CURLOPT_CUSTOMREQUEST, method.c_str());
+                return curl_easy_setopt(easy, CURLOPT_CUSTOMREQUEST, zero::strings::toupper(method).c_str());
             }));
 
             co_await error::guard(expected([&] {
