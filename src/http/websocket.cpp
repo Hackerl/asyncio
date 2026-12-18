@@ -671,16 +671,8 @@ asyncio::http::ws::WebSocket::readInternalMessage() {
     co_return InternalMessage{.opcode = header.opcode(), .data = std::move(data)};
 }
 
-asyncio::task::Task<void, std::error_code>
-asyncio::http::ws::WebSocket::writeInternalMessage(InternalMessage message) {
-    Z_CO_EXPECT(co_await mMutex.lock());
-    Z_DEFER(mMutex.unlock());
-
-    if (mState == State::Closing && message.opcode != Opcode::Close && message.opcode != Opcode::Pong)
-        co_return std::unexpected{Error::ConnectionClosed};
-
-    if (mState == State::Closed && message.opcode != Opcode::Close)
-        co_return std::unexpected{Error::ConnectionClosed};
+asyncio::task::Task<void, std::error_code> asyncio::http::ws::WebSocket::writeFrame(InternalMessage message) {
+    assert(mMutex.locked());
 
     Header header;
 
@@ -743,6 +735,46 @@ asyncio::http::ws::WebSocket::writeInternalMessage(InternalMessage message) {
     co_return co_await mWriter->writeAll(message.data);
 }
 
+// Sends the Pong left by `writePong`. The caller must hold `mMutex`. A Ping can arrive while the Pong is being
+// written, so loop until none is left.
+asyncio::task::Task<void, std::error_code> asyncio::http::ws::WebSocket::flushPendingPong() {
+    assert(mMutex.locked());
+
+    while (auto data = std::exchange(mPendingPong, std::nullopt)) {
+        Z_CO_EXPECT(co_await writeFrame({.opcode = Opcode::Pong, .data = *std::move(data)}));
+    }
+
+    co_return {};
+}
+
+asyncio::task::Task<void, std::error_code>
+asyncio::http::ws::WebSocket::writeInternalMessage(InternalMessage message) {
+    Z_CO_EXPECT(co_await mMutex.lock());
+    Z_DEFER(mMutex.unlock());
+
+    if (mState == State::Closing && message.opcode != Opcode::Close && message.opcode != Opcode::Pong)
+        co_return std::unexpected{Error::ConnectionClosed};
+
+    if (mState == State::Closed && message.opcode != Opcode::Close)
+        co_return std::unexpected{Error::ConnectionClosed};
+
+    Z_CO_EXPECT(co_await writeFrame(std::move(message)));
+    co_return co_await flushPendingPong();
+}
+
+// Do not wait for a concurrent write: it may be blocked until the peer reads, while the peer waits for us to read.
+// The writer sends the Pong before it unlocks. RFC 6455 5.5.3 allows answering only the most recent Ping, so a newer
+// Pong replaces one still pending.
+asyncio::task::Task<void, std::error_code> asyncio::http::ws::WebSocket::writePong(std::vector<std::byte> data) {
+    mPendingPong = std::move(data);
+
+    if (!mMutex.tryLock())
+        co_return {};
+
+    Z_DEFER(mMutex.unlock());
+    co_return co_await flushPendingPong();
+}
+
 asyncio::task::Task<std::expected<asyncio::http::ws::Message, asyncio::http::ws::CloseCode>, std::error_code>
 asyncio::http::ws::WebSocket::readMessage() {
     assert(mState == State::Connected || mState == State::Closing);
@@ -764,7 +796,7 @@ asyncio::http::ws::WebSocket::readMessage() {
             co_return Message{.opcode = message->opcode, .data = std::move(message->data)};
         }
         else if (opcode == Opcode::Ping) {
-            Z_CO_EXPECT(co_await writeInternalMessage({.opcode = Opcode::Pong, .data = std::move(message->data)}));
+            Z_CO_EXPECT(co_await writePong(std::move(message->data)));
         }
         else if (opcode == Opcode::Close) {
             // Validate before touching `mState`, so the caller can still answer the rejected frame with `shutdown`.

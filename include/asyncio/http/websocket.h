@@ -248,7 +248,10 @@ namespace asyncio::http::ws {
     private:
         [[nodiscard]] task::Task<Frame, std::error_code> readFrame(std::size_t limit);
         [[nodiscard]] task::Task<InternalMessage, std::error_code> readInternalMessage();
+        [[nodiscard]] task::Task<void, std::error_code> writeFrame(InternalMessage message);
+        [[nodiscard]] task::Task<void, std::error_code> flushPendingPong();
         [[nodiscard]] task::Task<void, std::error_code> writeInternalMessage(InternalMessage message);
+        [[nodiscard]] task::Task<void, std::error_code> writePong(std::vector<std::byte> data);
 
     public:
         [[nodiscard]] task::Task<std::expected<Message, CloseCode>, std::error_code> readMessage();
@@ -270,6 +273,7 @@ namespace asyncio::http::ws {
         std::optional<DeflateExtension> mDeflateExtension;
         std::size_t mMaxMessageSize;
         std::optional<Frame> mFragment;
+        std::optional<std::vector<std::byte>> mPendingPong;
     };
 
     class WebSocket::StreamAdapter : public IReader, public IWriter, public ICloseable, public IHalfCloseable {
