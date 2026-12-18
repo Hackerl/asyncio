@@ -160,6 +160,7 @@ namespace asyncio {
             return {};
         }
 
+        // The timeout has the limits of zero::atomic::Event::wait: greater than 0 and at most about 71 minutes.
         template<typename U = T>
         std::expected<void, SendSyncError>
         sendSync(U &&element, const std::optional<std::chrono::milliseconds> timeout = std::nullopt) {
@@ -202,6 +203,7 @@ namespace asyncio {
             }
         }
 
+        // The timeout has the limits of zero::atomic::Event::wait: greater than 0 and at most about 71 minutes.
         std::expected<void, std::pair<T, SendSyncError>>
         sendSyncEx(T &&element, const std::optional<std::chrono::milliseconds> timeout = std::nullopt) {
             if (mCore->closed)
@@ -452,6 +454,7 @@ namespace asyncio {
             return element;
         }
 
+        // The timeout has the limits of zero::atomic::Event::wait: greater than 0 and at most about 71 minutes.
         std::expected<T, ReceiveSyncError>
         receiveSync(const std::optional<std::chrono::milliseconds> timeout = std::nullopt) {
             while (true) {
