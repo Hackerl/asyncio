@@ -530,6 +530,16 @@ asyncio::http::Requests::prepare(std::string method, const URL &url, const std::
         zero::error::guard(expected([&] {
             return curl_easy_setopt(easy, CURLOPT_CUSTOMREQUEST, method.c_str());
         }));
+
+        // A body makes curl treat a custom method as POST, which 301 and 302 would turn into a GET. RFC 9110 allows
+        // that only for POST, so keep the method and body there. 303 is left out, so it still switches to GET.
+        zero::error::guard(expected([&] {
+            return curl_easy_setopt(
+                easy,
+                CURLOPT_POSTREDIR,
+                static_cast<long>(CURL_REDIR_POST_301 | CURL_REDIR_POST_302)
+            );
+        }));
     }
 
     zero::error::guard(expected([&] {
@@ -552,8 +562,10 @@ asyncio::http::Requests::prepare(std::string method, const URL &url, const std::
         return curl_easy_setopt(easy, CURLOPT_PRIVATE, connection.get());
     }));
 
+    // Let the redirect status decide the method. With 1L (CURLFOLLOW_ALL) curl kept a custom method but dropped the
+    // body on 301, 302 and 303, so the server got, say, a PUT with no body.
     zero::error::guard(expected([&] {
-        return curl_easy_setopt(easy, CURLOPT_FOLLOWLOCATION, 1L);
+        return curl_easy_setopt(easy, CURLOPT_FOLLOWLOCATION, CURLFOLLOW_OBEYCODE);
     }));
 
     zero::error::guard(expected([&] {
