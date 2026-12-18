@@ -57,7 +57,7 @@ namespace asyncio::http {
         template<zero::meta::Mutable Self>
         Self &&scheme(this Self &&self, const std::string &scheme) {
             zero::error::guard(expected([&] {
-                return curl_url_set(self.mURL.get(), CURLUPART_SCHEME, scheme.c_str(), 0);
+                return curl_url_set(self.mURL.get(), CURLUPART_SCHEME, scheme.c_str(), CURLU_NON_SUPPORT_SCHEME);
             }));
 
             return std::forward<Self>(self);
