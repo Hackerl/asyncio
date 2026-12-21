@@ -148,7 +148,11 @@ asyncio::process::PseudoConsole::PseudoConsole(zero::os::process::PseudoConsole 
 
 std::expected<asyncio::process::PseudoConsole, std::error_code>
 asyncio::process::PseudoConsole::make(const short rows, const short columns) {
+#ifdef _WIN32
+    auto pc = zero::os::process::PseudoConsole::make(rows, columns, true);
+#else
     auto pc = zero::os::process::PseudoConsole::make(rows, columns);
+#endif
     Z_EXPECT(pc);
 
 #ifdef _WIN32
@@ -235,11 +239,41 @@ asyncio::process::PseudoConsole::Pipe &asyncio::process::PseudoConsole::master()
     return mPipe;
 }
 
+asyncio::process::Command::Stdio::Stdio(Base base) : Base{std::move(base)} {
+}
+
+asyncio::process::Command::Stdio asyncio::process::Command::Stdio::null() {
+    return Stdio{Base::null()};
+}
+
+asyncio::process::Command::Stdio asyncio::process::Command::Stdio::inherit() {
+    return Stdio{Base::inherit()};
+}
+
+asyncio::process::Command::Stdio asyncio::process::Command::Stdio::piped() {
+#ifdef _WIN32
+    return Stdio{Base::piped(true, false)};
+#else
+    return Stdio{Base::piped()};
+#endif
+}
+
+#ifdef _WIN32
+asyncio::process::Command::Stdio
+asyncio::process::Command::Stdio::piped(const bool parentOverlapped, const bool childOverlapped) {
+    return Stdio{Base::piped(parentOverlapped, childOverlapped)};
+}
+#endif
+
+asyncio::process::Command::Stdio asyncio::process::Command::Stdio::from(zero::os::IOResource resource) {
+    return Stdio{Base::from(std::move(resource))};
+}
+
 asyncio::process::Command::Command(std::filesystem::path path) : mCommand{std::move(path)} {
 }
 
 std::expected<asyncio::process::ChildProcess, std::error_code>
-asyncio::process::Command::spawn(const std::array<Stdio, 3> &defaultStdio) const {
+asyncio::process::Command::spawn(const std::array<zero::os::process::Command::Stdio, 3> &defaultStdio) const {
     auto child = mCommand.spawn(defaultStdio);
     Z_EXPECT(child);
 

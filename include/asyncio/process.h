@@ -51,6 +51,8 @@ namespace asyncio::process {
 #endif
 
         PseudoConsole(zero::os::process::PseudoConsole pc, Pipe pipe);
+
+        // On Windows the master's ends are overlapped, so that libuv reads and writes them through IOCP.
         static std::expected<PseudoConsole, std::error_code> make(short rows, short columns);
 
 #ifdef _WIN32
@@ -69,13 +71,28 @@ namespace asyncio::process {
 
     class Command {
     public:
-        using Stdio = zero::os::process::Command::Stdio;
+        // The same as zero's Stdio, except that piped() makes the parent's end overlapped on Windows, so that libuv
+        // reads and writes it through IOCP instead of its thread pool. The child's end stays synchronous.
+        class Stdio : public zero::os::process::Command::Stdio {
+            using Base = zero::os::process::Command::Stdio;
+
+            explicit Stdio(Base base);
+
+        public:
+            static Stdio null();
+            static Stdio inherit();
+            static Stdio piped();
+#ifdef _WIN32
+            static Stdio piped(bool parentOverlapped, bool childOverlapped);
+#endif
+            static Stdio from(zero::os::IOResource resource);
+        };
 
         explicit Command(std::filesystem::path path);
 
     private:
         [[nodiscard]] std::expected<ChildProcess, std::error_code>
-        spawn(const std::array<Stdio, 3> &defaultStdio) const;
+        spawn(const std::array<zero::os::process::Command::Stdio, 3> &defaultStdio) const;
 
     public:
         // On Windows the arguments are escaped following the rules of CommandLineToArgvW, which is what programs

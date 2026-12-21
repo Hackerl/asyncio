@@ -3,7 +3,7 @@
     {
       "kind": "git",
       "repository": "https://github.com/Hackerl/vcpkg-registry",
-      "baseline": "e7e8b97ea6a0b030c79be35b19bd3e3c3a8ebdcd",
+      "baseline": "e8e2d4ab94822b51b58699e24c747d02551dbf67",
       "reference": "pre",
       "packages": [
         "zero"
